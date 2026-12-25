@@ -1,0 +1,101 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as P from '../src/plan.js';
+import { sampleFest } from '../src/sample.js';
+
+const day = { name: 'Day 1', start: 540, end: 720 };
+const small = () => ({
+  days: [day], venues: [{ name: 'A' }, { name: 'B' }], gap: 0,
+  events: ['Dance', 'Song', 'Quiz', 'Art'].map((name) => ({ name, mins: 60 })),
+  people: [{ name: 'x', events: [0, 1] }, { name: 'y', events: [1, 2] }, { name: 'z', events: [2, 3] }, { name: 'w', events: [0, 3] }],
+});
+const legal = (f, plan) => plan.every((p, e) => p && P.fits(f, plan, e, p));
+
+test('two events clash only when their times meet on the same day', () => {
+  const f = small(); f.days.push({ ...day, name: 'Day 2' });
+  const at = (d, t, v) => ({ d, t, v });
+  assert.equal(P.overlap(f, [at(0, 540, 0), at(0, 599, 1)], 0, 1), true);
+  assert.equal(P.overlap(f, [at(0, 540, 0), at(0, 600, 1)], 0, 1), false);
+  assert.equal(P.overlap(f, [at(0, 540, 0), at(1, 540, 1)], 0, 1), false);
+  assert.equal(P.overlap(f, [at(0, 540, 0), null], 0, 1), false);
+});
+
+test('walking time counts between places, not in the same place', () => {
+  const f = small(); f.gap = 10;
+  assert.equal(P.overlap(f, [{ d: 0, t: 540, v: 0 }, { d: 0, t: 600, v: 1 }], 0, 1), true);
+  assert.equal(P.overlap(f, [{ d: 0, t: 540, v: 0 }, { d: 0, t: 600, v: 0 }], 0, 1), false);
+  assert.equal(P.overlap(f, [{ d: 0, t: 540, v: 0 }, { d: 0, t: 610, v: 1 }], 0, 1), false);
+});
+
+test('a place must be free, open, allowed and inside the day', () => {
+  const f = small(), plan = [{ d: 0, t: 540, v: 0 }, null, null, null];
+  assert.equal(P.fits(f, plan, 1, { d: 0, t: 570, v: 0 }), false);
+  assert.equal(P.fits(f, plan, 1, { d: 0, t: 600, v: 0 }), true);
+  assert.equal(P.fits(f, plan, 1, { d: 0, t: 690, v: 1 }), false);
+  f.events[1].where = [0];
+  assert.equal(P.fits(f, plan, 1, { d: 0, t: 600, v: 1 }), false);
+  f.venues[0].shut = [{ day: 0, from: 630 }];
+  assert.equal(P.fits(f, plan, 1, { d: 0, t: 600, v: 0 }), false);
+});
+
+test('finds the clash-free timetable when there is one', () => {
+  const f = small(), r = P.solve(f, P.draftInOrder(f), { ms: 500 });
+  assert.equal(r.people, 0);
+  assert.ok(legal(f, r.plan));
+});
+
+test('matches a full search of every timetable on small fests', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const R = P.rng(seed * 991), f = small();
+    f.events.push({ name: 'Mime', mins: 60 });
+    f.people = Array.from({ length: 14 }, (_, i) => ({ name: 'p' + i, events: [...new Set([0, 1, 2].map(() => Math.floor(R() * 5)))] }));
+    let low = Infinity;
+    const plan = f.events.map(() => null), spots = [...P.places({ ...f, days: [day] }, 0, 60)];
+    (function go(e) {
+      if (e === f.events.length) { low = Math.min(low, P.countDoubleBooked(f, plan)); return; }
+      for (const p of spots) if (P.fits(f, plan, e, p)) { plan[e] = p; go(e + 1); plan[e] = null; }
+    })(0);
+    assert.equal(P.solve(f, P.draftInOrder(f), { ms: 250, seed }).people <= low, true, 'seed ' + seed);
+  }
+});
+
+test('the count of the list of clashes agrees with the count of people', () => {
+  const f = sampleFest(3, 200), plan = P.draftByType(f), who = new Set(P.clashes(f, plan).flatMap((c) => c.people));
+  assert.equal(who.size, P.countDoubleBooked(f, plan));
+});
+
+test('the search respects rooms and locks, and beats every by-hand method on the sample', () => {
+  const f = sampleFest(), start = P.draftByType(f);
+  assert.ok(legal(f, start));
+  f.events[4].lock = true;
+  const r = P.solve(f, start, { ms: 1500 });
+  assert.ok(legal(f, r.plan));
+  assert.deepEqual(r.plan[4], start[4]);
+  for (const d of [start, P.draftInOrder(f), P.draftBySheet(f)]) assert.ok(r.people < P.countDoubleBooked(f, d));
+});
+
+test('hints tell the true count for every place', () => {
+  const f = sampleFest(8, 150), plan = P.draftByType(f), h = P.hints(f, plan, 3);
+  assert.ok(h.length > 5);
+  for (const p of h) { const q = plan.slice(); q[3] = p; assert.equal(P.countDoubleBooked(f, q), p.n); assert.ok(P.fits(f, plan, 3, p)); }
+});
+
+test('losing a venue leaves the past alone and keeps out of the closed place', () => {
+  const f = sampleFest(), plan = P.draftBySheet(f), from = 780;
+  const r = P.loseVenue(f, plan, { v: 1, day: 0, from }, { ms: 500 });
+  assert.equal(r.unplaced, 0);
+  assert.ok(legal(r.fest, r.plan));
+  plan.forEach((p, e) => {
+    if (p.d === 0 && p.t < from && !r.hit.includes(e)) assert.deepEqual(r.plan[e], p);
+    else if (r.moved.includes(e)) assert.ok(r.plan[e].d > 0 || r.plan[e].t >= from);
+    const q = r.plan[e];
+    assert.ok(!(q.v === 1 && q.d === 0 && q.t + f.events[e].mins > from));
+  });
+});
+
+test('says so when there is no room', () => {
+  const f = small(); f.events.push(...Array.from({ length: 4 }, (_, i) => ({ name: 'More ' + i, mins: 60 })));
+  const r = P.solve(f, P.draftInOrder(f), { ms: 200 });
+  assert.equal(r.unplaced, 2);
+  assert.ok(P.room(f).need > P.room(f).have);
+});

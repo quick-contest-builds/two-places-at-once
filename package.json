@@ -1,0 +1,8 @@
+{
+  "name": "two-places-at-once",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fest and sports-day timetables from the sign-up sheet, with the fewest people needed in two places at once.",
+  "scripts": { "test": "node --test test/*.test.js", "bench": "node bench/bench.js", "start": "python3 -m http.server 8080" }
+}
