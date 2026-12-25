@@ -35,6 +35,9 @@ button:disabled { opacity: .45; cursor: default; }
 #count { display: block; font-size: clamp(5rem, 11vw, 9rem); line-height: .86; font-weight: 800; font-stretch: 76%; color: var(--red); font-variant-numeric: tabular-nums; margin-bottom: 8px; }
 #count.calm { color: #7fe0b0; }
 #story { margin: 14px 0 20px; color: var(--haze); max-width: 40ch; }
+.turnsline { margin-top: 12px; font-weight: 600; } .turnsline b { color: var(--gold); font-size: 1.7rem; line-height: 1; font-weight: 800; font-stretch: 80%; }
+.link { min-height: 0; padding: 4px 2px; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.whichday { display: flex; gap: 6px; margin-bottom: 6px; } .whichday button { flex: 1; color: #fff; background: var(--strip); } .whichday button[aria-pressed=true] { background: #fff; color: var(--ink); }
 .go { display: flex; flex-wrap: wrap; gap: 10px; }
 .status { min-height: 3em; margin-top: 12px; color: var(--haze); font-size: .95rem; }
 .stage { min-width: 0; }
@@ -80,6 +83,7 @@ textarea { width: 100%; display: block; margin: 10px 0; line-height: 1.45; resiz
 .ev small { font-weight: 600; font-size: .8rem; color: var(--deepred); background: #fffdf7d9; border-radius: 4px; padding: 0 4px; align-self: flex-start; margin-top: 2px; white-space: nowrap; }
 .ev.on { border-color: var(--ink); z-index: 3; opacity: .9; }
 .ev.locked { border-style: dashed; border-color: var(--ink); }
+.ev.past { opacity: .45; }
 .ev.moved { box-shadow: 0 0 0 3px var(--gold); }
 .ev.drag { pointer-events: none; z-index: 9; opacity: .85; box-shadow: 0 6px 16px #1a1c3a55; }
 .spot { position: absolute; top: 14px; height: 38px; min-height: 0; z-index: 4; padding: 0; border-radius: 6px; font-size: .9rem; font-weight: 750; background: #fff; border: 1.5px solid #b9b4a4; color: var(--soft); font-variant-numeric: tabular-nums; }
@@ -95,6 +99,8 @@ textarea { width: 100%; display: block; margin: 10px 0; line-height: 1.45; resiz
 .pair p b { font-weight: 700; }
 .pair .names { color: var(--soft); margin: 3px 0 8px; }
 .pair button { min-height: 40px; padding: 6px 14px; font-size: .95rem; margin-right: 8px; }
+.turnlines { margin: 4px 0 0; padding-left: 20px; }
+.tick { display: flex; align-items: center; gap: 6px; font-weight: 500; margin: 4px 0 0; min-height: 32px; } .tick input { min-height: 0; width: 20px; height: 20px; accent-color: var(--ink); }
 .oneday { list-style: none; padding: 0; margin: 14px 0; }
 .oneday li { padding: 8px 0; border-top: 1.5px solid var(--rule); }
 .oneday li.bad { color: var(--deepred); font-weight: 600; }
@@ -129,7 +135,7 @@ footer { padding: 18px clamp(16px, 3vw, 40px) 30px; color: var(--soft); font-siz
   .say h1 { font-size: 1.3rem; }
   #story { margin: 8px 0 14px; }
   .status { min-height: 1.5em; margin-top: 8px; }
-  #scene { height: clamp(300px, 92vw, 460px); }
+  #scene { height: clamp(400px, 128vw, 560px); }
   .stagebar { flex-direction: column; gap: 6px; }
   .stagebar p { min-height: 0; }
   .board { min-width: 880px; grid-template-columns: 92px minmax(0, 1fr); }

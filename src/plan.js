@@ -158,133 +158,159 @@ export function draftBySheet(fest) {
   });
 }
 
+const TRIES = 3e6;
+
 // The search. It keeps moving one event, or trading two, and keeps what lowers the cost. Early on it also
 // accepts some moves that make things worse, less and less often, so that it doesn't stop at the first dead end.
 //
 // cost = people double-booked + a little for each clashing pair + a lot for an event with no place
 //        + `moveCost` for every event that ends up away from `keep` (used when a plan changes on the day)
 export function createSearch(fest, start, { seed = 7, keep = null, moveCost = 0 } = {}) {
-  const R = rng(seed), n = fest.events.length, step = stepOf(fest), I = (k) => Math.floor(R() * k);
-  const PAIR = 0.12, NOPLACE = 60;
-  const byEvent = fest.events.map(() => []);
-  fest.people.forEach((p, i) => p.events.forEach((e) => byEvent[e].push(i)));
+  const R = rng(seed), n = fest.events.length, I = (k) => Math.floor(R() * k), gap = fest.gap || 0;
+  const PAIR = 0.12, NOPLACE = 60, DAY = 10000, NONE = -1e9;
+  // The search only looks at plain numbers: when each event starts and ends (day * 10000 + minutes) and where.
+  const S = new Int32Array(n), E = new Int32Array(n), V = new Int32Array(n), mins = fest.events.map((e) => e.mins);
+  const put = (e, s, v) => { S[e] = s; E[e] = v < 0 ? NONE : s + mins[e]; V[e] = v; };
+  const load = (plan) => plan.forEach((p, e) => (p ? put(e, p.d * DAY + p.t, p.v) : put(e, NONE, -1)));
+  const read = () => fest.events.map((_, e) => (V[e] < 0 ? null : { d: Math.floor(S[e] / DAY), t: S[e] % DAY, v: V[e] }));
+  load(start);
+  const empty = fest.events.map(() => null), usable = (e, p) => fits(fest, empty, e, p);
+  const spots = fest.events.map((_, e) => [...places(fest, e)].filter((p) => usable(e, p))), okay = fest.events.map((_, e) => new Set(spots[e].map((p) => (p.d * DAY + p.t) * 32 + p.v)));
+  const optS = spots.map((o) => Int32Array.from(o, (p) => p.d * DAY + p.t)), optV = spots.map((o) => Int32Array.from(o, (p) => p.v));
+  const home = keep && moveCost ? keep.map((p) => (p ? [p.d * DAY + p.t, p.v] : null)) : null;
   const free = all(fest).filter((e) => !fest.events[e].lock);
-  const options = fest.events.map((_, e) => [...places(fest, e, step)]);
-  let plan = start.slice();
-  const pairsOf = (list) => {
-    let c = 0;
-    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (overlap(fest, plan, list[i], list[j])) c++;
-    return c;
-  };
-  const pairs = fest.people.map((p) => pairsOf(p.events));
-  const worth = (c) => (c ? 1 + PAIR * (c - 1) : 0);
-  const own = (e) => (plan[e] ? 0 : NOPLACE) + (keep && moveCost && keep[e] && (!plan[e] || plan[e].d !== keep[e].d || plan[e].t !== keep[e].t || plan[e].v !== keep[e].v) ? moveCost : 0);
-  let cost = pairs.reduce((a, c) => a + worth(c), 0) + all(fest).reduce((a, e) => a + own(e), 0);
-  let best = plan.slice(), low = cost, tried = 0;
-  const mark = new Int32Array(fest.people.length).fill(-1);
-  let stamp = 0;
+  const lists = fest.people.map((p) => Int32Array.from(p.events)), byEvent = fest.events.map(() => []);
+  fest.people.forEach((p, i) => p.events.forEach((e) => byEvent[e].push(i)));
 
-  function attempt(T) {
-    if (!free.length) return;
-    tried++;
-    const e = free[I(free.length)], was = plan[e];
-    let k = -1, other = null;
-    if (R() < 0.6 || !was) {
-      const o = options[e];
-      if (!o.length) return;
-      const p = o[I(o.length)];
-      if (was && p.d === was.d && p.t === was.t && p.v === was.v) return;
-      if (!fits(fest, plan, e, p)) return;
-      const before = own(e);
-      plan[e] = p;
-      settle(T, own(e) - before, e, was, -1, null);
-      return;
+  const meet = (a, b) => { const g = V[a] === V[b] ? 0 : gap; return S[a] < E[b] + g && S[b] < E[a] + g ? 1 : 0; };
+  const countPairs = () => lists.map((l) => { let c = 0; for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) c += meet(l[i], l[j]); return c; });
+  const worth = (c) => (c ? 1 + PAIR * (c - 1) : 0);
+  const own = (e) => (V[e] < 0 ? NOPLACE : 0) + (home && home[e] && (home[e][0] !== S[e] || home[e][1] !== V[e]) ? moveCost : 0);
+  let pairs = countPairs();
+  let cost = pairs.reduce((a, c) => a + worth(c), 0) + all(fest).reduce((a, e) => a + own(e), 0);
+  let best = start.slice(), low = cost, tried = 0, compared = 0;
+  const change = new Int32Array(lists.length), touched = [], before = new Int8Array(n), before2 = new Int8Array(n);
+
+  const clear = (e, s, v, skip) => {
+    const end = s + mins[e];
+    for (let k = 0; k < n; k++) if (V[k] === v && k !== e && k !== skip && s < E[k] && S[k] < end) return false;
+    return true;
+  };
+  // How many clashing pairs each person gains or loses now that event e has moved. `skip` was already counted.
+  function tally(e, was, skip) {
+    let any = false;
+    for (let j = 0; j < n; j++) { was[j] = j === e || j === skip ? 0 : meet(e, j) - was[j]; if (was[j]) any = true; }
+    if (!any) return;
+    const who = byEvent[e];
+    for (let x = 0; x < who.length; x++) {
+      const i = who[x], l = lists[i]; let c = 0;
+      for (let y = 0; y < l.length; y++) c += was[l[y]];
+      if (c) { if (!change[i]) touched.push(i); change[i] += c; }
     }
-    k = free[I(free.length)];
-    other = plan[k];
-    if (k === e || !other) return;
-    const before = own(e) + own(k);
-    plan[e] = other; plan[k] = was;
-    if (!fits(fest, plan, e, other) || !fits(fest, plan, k, was)) { plan[e] = was; plan[k] = other; return; }
-    settle(T, own(e) + own(k) - before, e, was, k, other);
   }
-  function settle(T, d, e, was, k, other) {
-    stamp++;
-    const touched = [], fresh = [];
-    const look = (i) => {
-      if (mark[i] === stamp) return;
-      mark[i] = stamp;
-      const c = pairsOf(fest.people[i].events);
-      if (c !== pairs[i]) { touched.push(i); fresh.push(c); d += worth(c) - worth(pairs[i]); }
-    };
-    byEvent[e].forEach(look);
-    if (k >= 0) byEvent[k].forEach(look);
-    if (d <= 0 || R() < Math.exp(-d / T)) {
-      touched.forEach((i, j) => (pairs[i] = fresh[j]));
-      cost += d;
-      if (cost < low - 1e-9) { low = cost; best = plan.slice(); }
-    } else { plan[e] = was; if (k >= 0) plan[k] = other; }
+  function attempt(T) {
+    tried++;
+    const e = free[I(free.length)], s = S[e], v = V[e];
+    let k = -1, d;
+    if (v < 0 || R() < 0.6) {
+      const m = optS[e].length;
+      if (!m) return;
+      const o = I(m), s2 = optS[e][o], v2 = optV[e][o];
+      if ((s2 === s && v2 === v) || !clear(e, s2, v2, -1)) return;
+      d = -own(e);
+      for (let j = 0; j < n; j++) before[j] = meet(e, j);
+      put(e, s2, v2); d += own(e);
+      tally(e, before, -1);
+    } else {
+      k = free[I(free.length)];
+      const s2 = S[k], v2 = V[k];
+      if (k === e || v2 < 0 || !okay[e].has(s2 * 32 + v2) || !okay[k].has(s * 32 + v) || !clear(e, s2, v2, k) || !clear(k, s, v, e)) return;
+      if (v === v2 && s < s2 + mins[e] && s2 < s + mins[k]) return; // they would stand on each other
+      d = -own(e) - own(k);
+      for (let j = 0; j < n; j++) { before[j] = meet(e, j); before2[j] = meet(k, j); }
+      put(e, s2, v2); put(k, s, v); d += own(e) + own(k);
+      tally(e, before, -1); tally(k, before2, e);
+    }
+    compared++;
+    for (let x = 0; x < touched.length; x++) { const i = touched[x]; d += worth(pairs[i] + change[i]) - worth(pairs[i]); }
+    const yes = d <= 0 || R() < Math.exp(-d / T);
+    for (let x = 0; x < touched.length; x++) { const i = touched[x]; if (yes) pairs[i] += change[i]; change[i] = 0; }
+    touched.length = 0;
+    if (yes) { cost += d; if (cost < low - 1e-9) { low = cost; best = read(); } } else {
+      if (k >= 0) put(k, S[e], V[e]);
+      put(e, s, v);
+    }
   }
   return {
-    run(count, T) { for (let i = 0; i < count; i++) attempt(T); },
-    best: () => best, tried: () => tried, perfect: () => low < 1e-9,
-    back() { // start again from the best plan so far
-      plan = best.slice(); cost = low;
-      fest.people.forEach((p, i) => (pairs[i] = pairsOf(p.events)));
-    },
+    run(count, T) { if (free.length) for (let i = 0; i < count; i++) attempt(T); else tried = Infinity; },
+    best: () => best, tried: () => tried, compared: () => compared, perfect: () => low < 1e-9,
   };
 }
 
 // Runs a job that yields now and then all the way to its end.
 export function finish(steps) { let s; do s = steps.next(); while (!s.done); return s.value; }
 
-// Runs the search for about `ms` and returns the best plan. `onBetter` hears about improvements as they come.
+// Makes `tries` attempts, or as many as fit into `ms`, and returns the best plan. Going by tries and not by the
+// clock means the same seed gives the same timetable on a quick laptop and a slow phone.
+// `onBetter` hears about improvements as they come.
 export const solve = (...a) => finish(solving(...a));
-export function* solving(fest, start, { ms = 2500, onBetter, ...options } = {}) {
+export function* solving(fest, start, { ms = 9000, tries = TRIES, onBetter, ...options } = {}) {
   const s = createSearch(fest, start, options), t0 = now();
-  const rounds = 3;
-  for (let r = 0; r < rounds && !s.perfect(); r++) {
-    const from = now(), length = ms / rounds;
-    let last = s.best();
-    if (r) s.back();
-    for (;;) {
-      const part = (now() - from) / length;
-      if (part >= 1 || s.perfect()) break;
-      s.run(300, Math.max(0.08, (r ? 1.1 : 2.4) * (1 - part)));
-      if (onBetter && s.best() !== last) { last = s.best(); onBetter(last, s.tried()); }
-      yield;
-    }
+  let last = s.best();
+  for (;;) {
+    const part = Math.max((now() - t0) / ms, s.tried() / tries);
+    if (part >= 1 || s.perfect()) break;
+    s.run(500, 1.2 * Math.pow(1 / 6, part)); // from "try anything" down to "only what helps"
+    if (onBetter && s.best() !== last) { last = s.best(); onBetter(last, s.compared()); }
+    yield;
   }
   const plan = s.best();
-  return { plan, people: countDoubleBooked(fest, plan), tried: s.tried(), ms: now() - t0, unplaced: plan.filter((p) => !p).length };
+  return { plan, people: countDoubleBooked(fest, plan), compared: s.compared(), ms: now() - t0, unplaced: plan.filter((p) => !p).length };
 }
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-// A venue is lost from `from` on day `day`. What already happened stays; the rest may move, but each move costs.
-export const loseVenue = (...a) => finish(losing(...a));
-export function* losing(fest, plan, { v, day, from }, { ms = 1500, moveCost = 2, seed = 5 } = {}) {
-  const changed = { ...fest, days: fest.days.map((d) => ({ ...d })), venues: fest.venues.map((x, i) => (i === v ? { ...x, shut: [...(x.shut || []), { day, from }] } : x)) };
-  const hit = [], start = plan.slice(), frozen = plan.map((p, e) => {
-    if (!p) return false;
-    if (p.v === v && p.d === day && p.t + fest.events[e].mins > from) { hit.push(e); start[e] = null; return false; }
-    return p.d < day || (p.d === day && p.t < from);
-  });
-  changed.events = fest.events.map((e, i) => ({ ...e, lock: frozen[i] || (!!e.lock && !hit.includes(i)) }));
-  changed.from = { day, t: from };
+// A place is lost from `from` on day `day`. What has already started stays where it is; the rest may move, but each
+// move costs, so the timetable people already have mostly survives.
+export const replan = (...a) => finish(replanning(...a));
+export function* replanning(fest, plan, loss, { ms = 6000, tries = 6e5, moveCost = 2, seed = 5 } = {}) {
+  const { changed, hit, start } = without(fest, plan, loss), end = fest.days[loss.day].end;
   let out = null, late = 0;
   for (; late <= 240; late += 60) {
-    if (late) changed.days[day].end = fest.days[day].end + late;
-    out = yield* searchAfter(changed, start, { ms, keep: plan, moveCost, seed });
+    if (late) changed.days[loss.day].end = end + late;
+    out = yield* searchAfter(changed, start, { ms, tries, keep: plan, moveCost, seed });
     if (!out.unplaced) break;
   }
-  const moved = out.plan.map((p, e) => (p && plan[e] && p.d === plan[e].d && p.t === plan[e].t && p.v === plan[e].v ? -1 : e)).filter((e) => e >= 0);
-  return { ...out, fest: changed, hit, moved, late: Math.min(late, 240) };
+  return { ...out, fest: changed, hit, moved: movedFrom(plan, out.plan), late: Math.min(late, 240) };
+}
+export const movedFrom = (a, b) => b.map((p, e) => (p && a[e] && p.d === a[e].d && p.t === a[e].t && p.v === a[e].v ? -1 : e)).filter((e) => e >= 0);
+
+// The fest without that place: which events are hit, and which are over or under way and so can't move.
+function without(fest, plan, { v, day, from }) {
+  const hit = [], start = plan.slice();
+  const changed = { ...fest, from: { day, t: from }, days: fest.days.map((d) => ({ ...d })), venues: fest.venues.map((x, i) => (i === v ? { ...x, shut: [...(x.shut || []), { day, from }] } : x)) };
+  changed.events = fest.events.map((e, i) => {
+    const p = plan[i];
+    if (p && p.v === v && p.d === day && p.t + e.mins > from) { hit.push(i); start[i] = null; return { ...e, lock: false }; }
+    const past = !!p && (p.d < day || (p.d === day && p.t < from));
+    return { ...e, lock: !!e.lock || past, past };
+  });
+  return { changed, hit, start };
+}
+// The same loss without a search: every event that was hit goes into the next free gap.
+export function byHand(fest, plan, loss) {
+  const { changed, hit, start } = without(fest, plan, loss);
+  for (const e of hit) for (const p of places(changed, e)) if (fits(changed, start, e, p)) { start[e] = p; break; }
+  return { plan: start, people: countDoubleBooked(changed, start), unplaced: start.filter((p) => !p).length };
 }
 function* searchAfter(fest, start, options) {
   const s = createSearch(fest, firstFit(fest, all(fest), (_, __, p) => at(p), start), options), t0 = now();
-  while (now() - t0 < options.ms && !s.perfect()) { s.run(300, Math.max(0.08, 2 * (1 - (now() - t0) / options.ms))); yield; }
+  for (;;) {
+    const part = Math.max((now() - t0) / options.ms, s.tried() / options.tries);
+    if (part >= 1 || s.perfect()) break;
+    s.run(500, Math.max(0.08, 2 * (1 - part))); yield;
+  }
   const plan = s.best();
-  return { plan, people: countDoubleBooked(fest, plan), tried: s.tried(), unplaced: plan.filter((p) => !p).length };
+  return { plan, people: countDoubleBooked(fest, plan), unplaced: plan.filter((p) => !p).length };
 }
 
 // Is there even enough room? Useful to say before searching.
@@ -319,4 +345,53 @@ export function ideas(fest) {
   const trim = fest.events.some((e) => e.mins >= 120);
   if (trim) out.push({ easier: true, text: 'Cut 30 minutes from every event of 2 hours or more', fest: { ...fest, events: fest.events.map((e) => (e.mins >= 120 ? { ...e, mins: e.mins - 30 } : e)) } });
   return out;
+}
+
+// Some events run in turns: solo dance, solo singing, a poetry slam. Someone whose events overlap can still do both
+// if one takes them early and the other late. This hands out those turns.
+// An event with `turns` is cut into one equal turn per person. Everyone else fills the turns that are left over.
+export function giveTurns(fest, plan) {
+  const size = fest.events.map(() => 0); fest.people.forEach((p) => p.events.forEach((e) => size[e]++));
+  const abs = (e) => plan[e].d * 10000 + plan[e].t, long = (e) => fest.events[e].mins / size[e];
+  const walk = (a, b) => (plan[a].v === plan[b].v ? 0 : fest.gap || 0);
+  const turns = (e) => !!fest.events[e].turns, given = fest.people.map(() => new Map()), taken = fest.events.map(() => new Map());
+  // When does person i have to be at event e? Their turn if they have one, else the whole of it.
+  const span = (i, e) => (given[i].has(e) ? [abs(e) + given[i].get(e) * long(e), abs(e) + (given[i].get(e) + 1) * long(e)] : [abs(e), abs(e) + fest.events[e].mins]);
+  const apart = (s, t, g) => s[1] + g <= t[0] + 1e-6 || t[1] + g <= s[0] + 1e-6;
+  const stuck = fest.people.map((p, i) => i).filter((i) => fest.people[i].events.every((e) => plan[e]) && personClashes(fest, plan, fest.people[i].events));
+  // The turns in e that would suit person i. A clash with another event in turns is fine while a turn there is still possible.
+  const suits = (i, e) => {
+    const out = [];
+    for (let k = 0; k < size[e]; k++) {
+      const s = [abs(e) + k * long(e), abs(e) + (k + 1) * long(e)];
+      if (fest.people[i].events.every((o) => {
+        if (o === e || apart(s, span(i, o), walk(e, o))) return true;
+        if (!turns(o) || given[i].has(o)) return false;
+        const w = walk(e, o), t = long(o);
+        return s[0] - w - abs(o) >= t - 1e-6 || abs(o) + fest.events[o].mins - s[1] - w >= t - 1e-6;
+      })) out.push(k);
+    }
+    return out;
+  };
+  const events = fest.events.map((_, e) => e).filter((e) => turns(e) && plan[e] && size[e]);
+  const need = (i) => fest.people[i].events.filter((e) => turns(e) && fest.people[i].events.some((o) => o !== e && overlap(fest, plan, e, o)));
+  // The event where the fewest people have a choice goes first. Inside an event, people make room for each other.
+  for (const e of events.sort((a, b) => size[a] - size[b])) {
+    const who = stuck.filter((i) => need(i).includes(e)), can = new Map(who.map((i) => [i, suits(i, e)]));
+    const seat = (i, seen) => {
+      for (const k of can.get(i)) {
+        if (seen.has(k)) continue;
+        seen.add(k);
+        if (!taken[e].has(k) || seat(taken[e].get(k), seen)) { taken[e].set(k, i); return true; }
+      }
+      return false;
+    };
+    who.sort((a, b) => can.get(a).length - can.get(b).length).forEach((i) => seat(i, new Set()));
+    taken[e].forEach((i, k) => given[i].set(e, k));
+  }
+  // Only people whose whole day now works count as helped. A turn that didn't save anyone's day is given back.
+  const clear = (i) => { const l = fest.people[i].events; return l.every((a, x) => l.every((b, y) => y <= x || plan[a].d !== plan[b].d || apart(span(i, a), span(i, b), walk(a, b)))); };
+  const helped = stuck.filter(clear), list = [];
+  for (const i of helped) for (const [e] of given[i]) { const [a, b] = span(i, e), d = plan[e].d * 10000; list.push({ who: i, e, from: a - d, to: b - d, nth: given[i].get(e) + 1, of: size[e] }); }
+  return { left: stuck.length - helped.length, helped, list: list.sort((x, y) => x.e - y.e || x.nth - y.nth) };
 }

@@ -1,7 +1,7 @@
 import * as P from './plan.js';
 import { sampleFest } from './sample.js';
 import { table, guess, readSheet, readTime, checkFest, LIMITS } from './read.js';
-import { clock, span, inOrder, toCSV, toMessage, dayOf, clashMessage } from './write.js';
+import { clock, span, inOrder, toCSV, toMessage, dayOf, clashMessage, toCalendar, turnWords } from './write.js';
 import { createView, DYES } from './view.js';
 
 const $ = (id) => document.getElementById(id);
@@ -11,7 +11,7 @@ const some = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? on
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const KEY = 'two-places-at-once';
 
-let fest, plan, eyePlan, history = [], picked = -1, marked = new Set(), busy = false, view = null, lost = null, solvedAt = null, lastTried = 0;
+let fest, plan, eyePlan, history = [], picked = -1, marked = new Set(), busy = false, view = null, lost = null, solvedAt = null, given = null, pressed = 0;
 
 /* ---------- the search runs in a worker, or on the page if the browser won't start one ---------- */
 let worker = null, jobs = new Map(), nextJob = 1;
@@ -49,8 +49,8 @@ function open(next, nextPlan, { own = false } = {}) {
   fest = next; fest.sample = !own;
   eyePlan = P.draftByEye(fest);
   plan = nextPlan || eyePlan.slice();
-  history = []; picked = -1; marked = new Set(); lost = null; solvedAt = null; lastTried = 0;
-  view?.setFest(fest); view?.setPlan(plan);
+  history = []; picked = -1; marked = new Set(); lost = null; solvedAt = null; pressed = 0;
+  view?.setFest(fest); view?.setPlan(plan); drawDays();
   $('ideas').replaceChildren(); $('lost').replaceChildren(); $('oneday').replaceChildren(); $('person').value = '';
   $('names').replaceChildren(...fest.people.slice(0, 2000).map((p) => el('option', { value: p.name })));
   $('status').textContent = fest.sample ? 'This is a made-up fest. Press the button, or bring your own sign-up sheet.' : '';
@@ -61,6 +61,7 @@ const places = () => plan.filter((p) => !p).length;
 function change(next, { animate = true, seconds = 1.2 } = {}) { history.push(plan); if (history.length > 60) history.shift(); plan = next; view?.setPlan(plan, { animate, seconds }); draw(); keep(); }
 
 function draw() {
+  given = P.giveTurns(fest, plan);
   headline(people()); drawGrid();
   if (!$('p-who').hidden) drawWho();
   if (!$('p-send').hidden) $('message').value = toMessage(fest, plan);
@@ -78,6 +79,9 @@ function headline(n) {
   else if (n < eye) story = `Spread out by eye it was ${eye.toLocaleString()}. Think you can do better? Move events in the timetable below and watch this number.`;
   else story = `Spread out by eye it is ${eye.toLocaleString()}. Move events in the timetable below and watch this number.`;
   $('story').textContent = story;
+  const saved = given.helped.length;
+  $('turns').hidden = !saved || !!left;
+  $('turns').replaceChildren(el('b', {}, String(given.left)), ` if ${some(saved, 'person gets', 'people get')} an early or late turn. `, Object.assign(el('button', { type: 'button', className: 'link' }, 'See who'), { onclick: () => { showTab('who'); $('p-who').scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' }); } }));
   $('solve').textContent = n === 0 && !left ? 'Nothing left to untangle' : solvedAt !== null ? 'Look for better' : 'Untangle it';
   $('solve').disabled = busy || (n === 0 && !left);
   $('back').hidden = same || !!left && !solvedAt;
@@ -93,22 +97,21 @@ async function solve() {
   picked = -1; focusOff(); setBusy(true, 'Trying timetables…'); drawGrid();
   const before = plan, was = people(), had = places(); let shown = 0;
   try {
-    const r = await run({ type: 'solve', fest, plan, seed: 1 + Math.floor(Math.random() * 1e6) }, (m) => {
+    const r = await run({ type: 'solve', fest, plan, seed: pressed++ ? 1 + Math.floor(Math.random() * 1e6) : 7 }, (m) => {
       if (!m.better) return;
-      lastTried = m.tried;
-      $('status').textContent = `${m.tried.toLocaleString()} timetables tried`;
+      $('status').textContent = `${m.compared.toLocaleString()} timetables compared`;
       const now = performance.now();
       if (now - shown < 700 || view?.busy()) return; // show the search as it goes
       shown = now; plan = m.better; view?.setPlan(plan, { animate: true, seconds: 0.65 }); $('count').textContent = m.people.toLocaleString();
     });
     plan = before; busy = false;
-    const tried = `${r.tried.toLocaleString()} timetables tried in ${(r.ms / 1000).toFixed(1)} seconds.`;
+    const tried = `${r.compared.toLocaleString()} timetables compared in ${(r.ms / 1000).toFixed(1)} seconds.`;
     if (r.unplaced > had || (r.unplaced === had && r.people >= was)) {
       view?.setPlan(plan, { animate: true, seconds: 0.8 }); solvedAt = was;
-      setBusy(false, `${tried} None of them beats this one.`); draw();
+      setBusy(false, r.unplaced ? 'Nothing more fits.' : `${tried} None of them beats this one.`); draw();
     } else {
       solvedAt = r.people; change(r.plan, { seconds: 1.8 });
-      setBusy(false, `${tried} ${was > r.people ? `${some(was - r.people, 'person', 'people')} fewer in two places at once.` : ''}`);
+      setBusy(false, `${tried} ${was > r.people ? `${some(was - r.people, 'person', 'people')} fewer in two places at once.` : ''}${r.people ? ' Another go sometimes finds one or two more.' : ''}`);
       draw();
     }
   } catch { plan = before; view?.setPlan(plan); setBusy(false, 'The search stopped. Please try again.'); draw(); }
@@ -121,15 +124,15 @@ function drawGrid() {
   const perEvent = fest.events.map(() => new Set());
   P.clashes(fest, plan).forEach((c) => c.people.forEach((w) => { perEvent[c.a].add(w); perEvent[c.b].add(w); }));
   const grid = $('grid'), keepScroll = [...grid.querySelectorAll('.scroll')].map((s) => s.scrollLeft), now = people();
-  const spots = picked >= 0 && !busy ? P.hints(fest, plan, picked) : [], step = P.stepOf(fest);
+  const spots = picked >= 0 && !busy && !fest.events[picked].past ? P.hints(fest, plan, picked) : [], step = P.stepOf(fest);
   const pct = (d, m) => `${(100 * m) / (fest.days[d].end - fest.days[d].start)}%`;
   const button = (e) => {
     const ev = fest.events[e], p = plan[e], n = perEvent[e].size;
-    const b = el('button', { className: 'ev' + (e === picked ? ' on' : '') + (ev.lock ? ' locked' : '') + (marked.has(e) ? ' moved' : ''), type: 'button' }, ev.name);
+    const b = el('button', { className: 'ev' + (e === picked ? ' on' : '') + (ev.past ? ' past' : ev.lock ? ' locked' : '') + (marked.has(e) ? ' moved' : ''), type: 'button' }, ev.name);
     b.dataset.e = e; b.style.background = hue(e); b.setAttribute('aria-pressed', e === picked);
     b.title = p ? `${ev.name}, ${span(fest, plan, e)}` : ev.name;
     b.setAttribute('aria-label', p ? `${ev.name}, ${fest.days[p.d].name}, ${span(fest, plan, e)}, ${fest.venues[p.v].name}. ${n ? some(n, 'person clashes', 'people clash') : 'No clashes'}.` : `${ev.name}, no place yet`);
-    if (n) b.append(el('small', {}, `${n} clash`));
+    if (n) b.append(el('small', {}, some(n, 'clash', 'clashes')));
     return b;
   };
   const out = fest.days.map((day, d) => {
@@ -155,19 +158,27 @@ function drawGrid() {
   if (waiting.length) out.unshift(el('div', { className: 'tray' }, el('strong', {}, 'No place yet:'), ...waiting.map(button)));
   if (picked >= 0) {
     const ev = fest.events[picked];
-    const lock = el('button', { className: 'soft', type: 'button' }, ev.lock ? 'Let it move' : 'Keep it here'); lock.id = 'lock'; lock.disabled = !plan[picked] || busy;
+    const lock = el('button', { className: 'soft', type: 'button' }, ev.lock ? 'Let it move' : 'Keep it here'); lock.id = 'lock'; lock.disabled = !plan[picked] || busy || !!ev.past;
     const off = el('button', { className: 'soft', type: 'button' }, 'Done'); off.id = 'unpick';
     out.unshift(el('div', { className: 'picked' }, el('span', {}, el('strong', {}, ev.name), `: ${some(fest.people.filter((p) => p.events.includes(picked)).length, 'person', 'people')} signed up.` + (spots.length ? ' Each number is what the total becomes if it starts there.' : ' It fits nowhere else right now.')), lock, off));
   }
   grid.replaceChildren(...out);
   [...grid.querySelectorAll('.scroll')].forEach((s, i) => (s.scrollLeft = keepScroll[i] || 0));
-  $('tablehint').textContent = lost ? 'A yellow edge marks the events that moved.' : 'Press an event to see where else it could go and what that does to the count. With a mouse you can also drag it.';
+  const past = fest.events.some((e) => e.past), kept = fest.events.some((e) => e.lock && !e.past);
+  $('tablehint').textContent = (lost ? 'A yellow edge marks the events that moved. ' : '') + (past ? 'Faded events had already started, so they stay. ' : '') + (kept ? 'A dashed edge marks events you are keeping where they are. ' : '') + (lost ? '' : 'Press an event to see where else it could go and what that does to the count. With a mouse you can also drag it.');
 }
 function pick(e) {
   picked = e === picked ? -1 : e;
-  if (picked >= 0) { const c = P.clashes(fest, plan).filter((x) => x.a === picked || x.b === picked); view?.setFocus({ event: picked }); $('caption').textContent = `${fest.events[picked].name}${plan[picked] ? ', ' + fest.days[plan[picked].d].name + ', ' + span(fest, plan, picked) : ''}: ${some(c.reduce((a, x) => a + x.people.length, 0), 'clash', 'clashes')}.`; } else focusOff();
+  if (picked >= 0) { showDayOf(picked); const c = P.clashes(fest, plan).filter((x) => x.a === picked || x.b === picked); view?.setFocus({ event: picked }); $('caption').textContent = `${fest.events[picked].name}${plan[picked] ? ', ' + fest.days[plan[picked].d].name + ', ' + span(fest, plan, picked) : ''}: ${some(c.reduce((a, x) => a + x.people.length, 0), 'clash', 'clashes')}.`; } else focusOff();
   drawGrid();
 }
+// On a phone the picture shows one day at a time, so it gets a button for each.
+function drawDays() {
+  if (!fest || !view) return;
+  const now = view.day(), box = $('whichday'); box.hidden = now === null || fest.days.length < 2;
+  if (!box.hidden) box.replaceChildren(...fest.days.map((d, i) => { const b = el('button', { type: 'button' }, d.name); b.setAttribute('aria-pressed', i === now); b.onclick = () => { view.showDay(i); drawDays(); }; return b; }));
+}
+const showDayOf = (e) => { if (view && view.day() !== null && plan[e]) { view.showDay(plan[e].d); drawDays(); } };
 function focusOff() { view?.setFocus(null); $('caption').textContent = 'Each thread is a person. Each red arch is someone needed at both of its ends at the same moment.'; }
 function moveTo(e, p) { marked = new Set(); lost = null; const next = plan.slice(); next[e] = p; const was = people(); change(next, { seconds: 0.9 }); const n = people(); $('status').textContent = `${fest.events[e].name} moved. ${n < was ? `${some(was - n, 'person', 'people')} fewer.` : n > was ? `${some(n - was, 'person', 'people')} more.` : 'The count stays the same.'}${solvedAt !== null && n < solvedAt ? ' You beat the search.' : ''}`; }
 
@@ -202,13 +213,23 @@ const drop = (ev) => {
 addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
 
 /* ---------- who still clashes ---------- */
+function drawTurns() {
+  const box = $('turnlist'), any = fest.events.some((e) => e.turns);
+  if (!given.helped.length) { box.replaceChildren(...(people() ? [el('p', { className: 'hint' }, any ? 'No early or late turn would help anyone in this timetable.' : 'If some of your events run in turns, tick that in your fest and this will say who should go early or late.')] : [])); return; }
+  const events = [...new Set(given.list.map((x) => x.e))], copy = el('button', { className: 'soft', type: 'button' }, 'Copy the list');
+  const line = (x) => `${fest.people[x.who].name}: ${turnWords(x)}`;
+  copy.onclick = () => copyText(events.map((e) => [`${fest.events[e].name}, ${fest.days[plan[e].d].name}, ${span(fest, plan, e)}`, ...given.list.filter((x) => x.e === e).map(line)].join('\n')).join('\n\n'));
+  box.replaceChildren(el('h2', {}, 'Early and late turns'), el('p', { className: 'hint' }, `${some(given.helped.length, 'person', 'people')} can still do everything if the running order puts them here. That leaves ${given.left}.`),
+    ...events.map((e) => el('div', { className: 'pair' }, el('p', {}, el('b', {}, fest.events[e].name), `, ${fest.days[plan[e].d].name}, ${span(fest, plan, e)}`), el('ul', { className: 'turnlines' }, ...given.list.filter((x) => x.e === e).map((x) => el('li', {}, line(x)))))), copy);
+}
 function drawWho() {
+  drawTurns();
   const list = P.clashes(fest, plan), n = people();
   $('whohead').textContent = n ? `${some(n, 'person', 'people')}, ${some(list.length, 'pair')} of events` : 'Nobody. Everyone can go to everything.';
   $('pairs').replaceChildren(...list.map((c, i) => {
     const names = c.people.map((w) => fest.people[w].name), when = (e) => `${fest.events[e].name} (${span(fest, plan, e)})`;
     const show = el('button', { className: 'soft', type: 'button' }, 'Show'), copy = el('button', { className: 'soft', type: 'button' }, 'Copy a message to them');
-    show.onclick = () => { view?.setFocus({ people: new Set(c.people), events: new Set([c.a, c.b]) }); $('caption').textContent = `${some(names.length, 'person', 'people')} signed up for both ${fest.events[c.a].name} and ${fest.events[c.b].name}.`; $('scene').scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' }); };
+    show.onclick = () => { showDayOf(c.a); view?.setFocus({ people: new Set(c.people), events: new Set([c.a, c.b]) }); $('caption').textContent = `${some(names.length, 'person', 'people')} signed up for both ${fest.events[c.a].name} and ${fest.events[c.b].name}.`; $('scene').scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' }); };
     copy.onclick = () => copyText(clashMessage(fest, plan, c));
     return el('div', { className: 'pair' }, el('p', {}, el('b', {}, `${names.length}  `), `${when(c.a)} and ${when(c.b)}, ${fest.days[plan[c.a].d].name}`), el('p', { className: 'names' }, names.slice(0, 14).join(', ') + (names.length > 14 ? ` and ${names.length - 14} more` : '')), show, copy);
   }));
@@ -218,10 +239,14 @@ function lookUp() {
   if (who < 0) { box.replaceChildren(...(q ? [el('p', { className: 'hint' }, 'Pick a name from the list.')] : [])); focusOff(); return; }
   const p = fest.people[who], order = inOrder(fest, plan, p.events), copy = el('button', { className: 'soft', type: 'button' }, 'Copy their day');
   copy.onclick = () => copyText(dayOf(fest, plan, who));
+  const mine = given.helped.includes(who) ? given.list.filter((x) => x.who === who) : [];
+  const date = el('input', { type: 'date', id: 'festdate', value: fest.date || '' }), cal = el('button', { className: 'soft', type: 'button' }, 'Calendar file');
+  date.onchange = () => { fest.date = date.value; keep(); };
+  cal.onclick = () => { if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) { toast('Set the date of the first day first.'); date.focus(); return; } download(p.name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase() + '.ics', toCalendar(fest, plan, who, date.value, mine), 'text/calendar'); };
   box.replaceChildren(el('ul', { className: 'oneday' }, ...order.map((e) => {
     const hit = order.filter((o) => o !== e && P.overlap(fest, plan, e, o)).map((o) => fest.events[o].name);
-    return el('li', { className: hit.length ? 'bad' : '' }, `${fest.days[plan[e].d].name}, ${span(fest, plan, e)}: ${fest.events[e].name}, ${fest.venues[plan[e].v].name}` + (hit.length ? `. Clashes with ${hit.join(' and ')}` : ''));
-  })), copy);
+    return el('li', { className: hit.length && !mine.length ? 'bad' : '' }, `${fest.days[plan[e].d].name}, ${span(fest, plan, e)}: ${fest.events[e].name}, ${fest.venues[plan[e].v].name}` + (mine.some((x) => x.e === e) ? `. Turn ${turnWords(mine.find((x) => x.e === e))}` : hit.length ? `. Clashes with ${hit.join(' and ')}` : ''));
+  })), el('div', { className: 'row fields' }, el('div', {}, el('label', { htmlFor: 'festdate' }, `${fest.days[0].name} is on`), date), cal, copy));
   view?.setFocus({ person: who }); $('caption').textContent = `${p.name}'s thread through the fest.`;
 }
 
@@ -258,7 +283,7 @@ async function losePlace() {
   const loss = { v: +$('loseplace').value, day: +$('loseday').value, from: +$('losetime').value }, was = people(), old = plan, oldFest = fest;
   if (places()) return toast('Give every event a place first.');
   setBusy(true, 'Planning around it…'); picked = -1;
-  let r; try { r = await run({ type: 'lose', fest, plan, loss, seed: 5 }); } catch { setBusy(false, 'The search stopped. Please try again.'); return draw(); }
+  let r; try { r = await run({ type: 'replan', fest, plan, loss, seed: 5 }); } catch { setBusy(false, 'The search stopped. Please try again.'); return draw(); }
   setBusy(false, ' ');
   const name = fest.venues[loss.v].name, say = (e, p) => `${fest.days[p.d].name}, ${clock(p.t)}, ${fest.venues[p.v].name}`;
   if (!r.hit.length) { $('lost').replaceChildren(el('p', {}, `Nothing is planned at ${name} from then on, so nothing has to move.`)); return draw(); }
@@ -267,7 +292,7 @@ async function losePlace() {
   const undo = el('button', { className: 'soft', type: 'button' }, 'Take it back'); undo.id = 'takeback';
   undo.onclick = () => { fest = oldFest; plan = old; history = []; marked = new Set(); lost = null; view?.setFest(fest); view?.setPlan(plan); $('lost').replaceChildren(); $('status').textContent = 'Taken back.'; draw(); keep(); };
   $('lost').replaceChildren(
-    el('p', {}, el('strong', {}, `${some(r.hit.length, 'event')} lost ${r.hit.length === 1 ? 'its' : 'their'} place, ${r.moved.length} ${r.moved.length === 1 ? 'moves' : 'move'}, ${fest.events.length - r.moved.length} stay put.`), ` In two places at once: ${was} before, ${r.people} now.` + (r.late ? ` ${fest.days[loss.day].name} has to run ${r.late / 60} ${r.late === 60 ? 'hour' : 'hours'} later.` : '') + (r.unplaced ? ` ${some(r.unplaced, 'event')} can't be fitted in.` : '')),
+    el('p', {}, el('strong', {}, `${some(r.hit.length, 'event')} lost ${r.hit.length === 1 ? 'its' : 'their'} place, ${r.moved.length} ${r.moved.length === 1 ? 'moves' : 'move'}, ${fest.events.length - r.moved.length} stay put.`), ` In two places at once: ${was} before, ${r.people} now.` + (!r.hand.unplaced && r.hand.people > r.people ? ` Putting them in the next free gap would have made it ${r.hand.people}.` : '') + (r.late ? ` ${fest.days[loss.day].name} has to run ${r.late / 60} ${r.late === 60 ? 'hour' : 'hours'} later.` : '') + (r.unplaced ? ` ${some(r.unplaced, 'event')} can't be fitted in.` : '')),
     el('ul', {}, ...r.moved.map((e) => el('li', {}, `${fest.events[e].name}: ${say(e, old[e])} → ${r.plan[e] ? say(e, r.plan[e]) : 'no place'}`))), undo);
   $('status').textContent = `${name} is gone from ${clock(loss.from)} on ${fest.days[loss.day].name}.`;
   solvedAt = null; history = []; draw();
@@ -294,7 +319,7 @@ function openSetup() {
   if ($('setup').hidden) {
     form = fest.sample
       ? { title: 'My fest', gap: 10, days: [{ name: 'Day 1', start: 540, end: 1020 }], venues: [{ name: 'Main hall' }, { name: 'Ground' }, { name: 'Room 1' }], events: [], people: [] }
-      : copyOf({ ...fest, from: undefined, venues: fest.venues.map((v) => ({ name: v.name })), events: fest.events.map((e) => ({ ...e, lock: false })) });
+      : copyOf({ ...fest, from: undefined, venues: fest.venues.map((v) => ({ name: v.name })), events: fest.events.map((e) => ({ ...e, lock: false, past: false })) });
     rows = null; $('paste').value = ''; $('found').hidden = true; $('setupwarn').textContent = '';
   }
   $('setup').hidden = false; $('forget').hidden = fest.sample; drawForm();
@@ -321,7 +346,7 @@ function drawEvents() {
   $('allmins').replaceChildren(el('option', { value: '' }, 'choose'), ...MINS.map((m) => el('option', { value: m }, lasts(m))));
   $('events').replaceChildren(...(form.events.length ? form.events.map((e, i) => el('div', { className: 'evline' },
     el('div', {}, Object.assign(el('input', { type: 'text', value: e.name, onchange: (x) => { e.name = x.target.value.trim().slice(0, 60) || e.name; x.target.value = e.name; } }), { ariaLabel: `Event ${i + 1}` }), el('span', { className: 'n' }, some(size[i], 'sign-up'))),
-    minutes(e.mins, `How long ${e.name} takes`, (m) => (e.mins = m)),
+    el('div', {}, minutes(e.mins, `How long ${e.name} takes`, (m) => (e.mins = m)), el('label', { className: 'tick' }, Object.assign(el('input', { type: 'checkbox', checked: !!e.turns }), { onchange: (x) => (e.turns = x.target.checked) }), 'in turns')),
     el('div', { className: 'where' }, ...form.venues.map((v, k) => { const c = el('input', { type: 'checkbox', checked: (e.where || []).includes(k) }); c.onchange = () => { e.where = c.checked ? [...(e.where || []), k] : e.where.filter((w) => w !== k); }; return el('label', {}, c, v.name); })))) : [el('p', { className: 'hint' }, 'They appear here once the sign-up sheet is in.')]));
 }
 function readPaste() {
@@ -339,7 +364,7 @@ function useSheet() {
   $('eventcolbox').hidden = col.kind === 'grid';
   if (col.kind === 'grid' && !col.ticks.length) col.ticks = (rows[0] || []).map((_, i) => i).filter((i) => i !== col.name && i !== col.id);
   const r = readSheet(rows, col), old = new Map(form.events.map((e) => [e.name.toLowerCase(), e]));
-  form.people = r.people; form.events = r.events.map((name) => ({ name, mins: 60, where: [], type: '', ...(old.get(name.toLowerCase()) || {}), }));
+  form.people = r.people; form.events = r.events.map((name) => ({ name, mins: 60, where: [], type: '', turns: false, ...(old.get(name.toLowerCase()) || {}), }));
   $('foundline').textContent = r.people.length ? `Found ${some(r.people.length, 'person', 'people')} and ${some(r.events.length, 'event')}. ${r.notes.join(' ')}` : 'No sign-ups found yet. Check which columns hold the names and the events.';
   drawEvents();
 }
@@ -387,7 +412,7 @@ $('forget').onclick = () => { try { localStorage.removeItem(KEY); } catch { /* n
 function startView() {
   const canvas = $('scene');
   try { view = createView(canvas, { still }); } catch { canvas.hidden = true; $('noscene').hidden = false; document.querySelector('.turn').hidden = true; return; }
-  const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (w && h) view.resize(w, h, Math.min(devicePixelRatio || 1, 2)); };
+  const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (w && h) view.resize(w, h, Math.min(devicePixelRatio || 1, 2)); drawDays(); };
   view.resize(canvas.clientWidth || 800, canvas.clientHeight || 500, Math.min(devicePixelRatio || 1, 2));
   new ResizeObserver(size).observe(canvas);
   let onScreen = true, down = null;

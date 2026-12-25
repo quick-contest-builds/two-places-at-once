@@ -28,7 +28,8 @@ export function table(text) {
 const clean = (s) => s.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').trim().slice(0, 2000);
 
 const YES = /^(y|yes|x|1|true|✓|✔|✅|ok|in)$/i, NO = /^(|n|no|0|false|-|na|n\/a|none|nil)$/i;
-const split = (s) => s.split(/[,;|\n]+/).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x && !NO.test(x));
+// A comma inside brackets belongs to the name: "Dance (solo, duet), Quiz" is two events.
+const split = (s) => s.split(/[,;|\n]+(?![^()]*\))/).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x && !NO.test(x));
 const fold = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 // Works out which column is which. The page shows the answer and lets the person change it.
@@ -86,6 +87,7 @@ export function readSheet(rows, g) {
     for (const l of labels) { const e = eventOf(l); if (e >= 0 && !p.events.includes(e)) p.events.push(e); }
   }
   if (again) notes.push(`${again} repeat ${again === 1 ? 'entry was' : 'entries were'} joined to the same person.`);
+  if (g.id < 0 && again) notes.push('Two people with the same name would count as one, so pick a roll number or email column if you have one.');
   if (none) notes.push(`${none} ${none === 1 ? 'row has' : 'rows have'} no name or no event, so ${none === 1 ? 'it was' : 'they were'} left out.`);
   if (events.length >= LIMITS.events) notes.push(`Only the first ${LIMITS.events} events are used.`);
   if (people.length >= LIMITS.people) notes.push(`Only the first ${LIMITS.people} people are used.`);
@@ -108,10 +110,10 @@ export function checkFest(x) {
   if (!x || !Array.isArray(x.days) || !Array.isArray(x.venues) || !Array.isArray(x.events) || !Array.isArray(x.people)) throw new Error('This file is not a saved fest.');
   if (!x.days.length || x.days.length > 6 || !x.venues.length || x.venues.length > 20 || !x.events.length || x.events.length > LIMITS.events || x.people.length > LIMITS.people) throw new Error('The saved fest is empty or too big.');
   const fest = {
-    title: str(x.title) || 'My fest', gap: int(x.gap ?? 0, 0, 60), sample: !!x.sample, ...(x.from ? { from: { day: int(x.from.day, 0, x.days.length - 1), t: int(x.from.t, 0, 1680) } } : {}),
+    title: str(x.title) || 'My fest', date: /^\d{4}-\d{2}-\d{2}$/.test(x.date || '') ? x.date : '', gap: int(x.gap ?? 0, 0, 60), sample: !!x.sample, ...(x.from ? { from: { day: int(x.from.day, 0, x.days.length - 1), t: int(x.from.t, 0, 1680) } } : {}),
     days: x.days.map((d) => { const start = int(d.start, 0, 1439), end = int(d.end, 1, 1680); if (end <= start) throw new Error('A day ends before it starts.'); return { name: str(d.name) || 'Day', start, end }; }),
     venues: x.venues.map((v) => ({ name: str(v.name) || 'Place', ...(Array.isArray(v.shut) && v.shut.length ? { shut: v.shut.slice(0, 12).map((s) => ({ day: int(s.day, 0, x.days.length - 1), from: int(s.from, 0, 1680) })) } : {}) })),
-    events: x.events.map((e) => ({ name: str(e.name) || 'Event', mins: int(e.mins, 15, 720), type: str(e.type, 30), lock: !!e.lock, where: Array.isArray(e.where) ? e.where.map((w) => int(w, 0, x.venues.length - 1)) : [] })),
+    events: x.events.map((e) => ({ name: str(e.name) || 'Event', mins: int(e.mins, 15, 720), type: str(e.type, 30), lock: !!e.lock, turns: !!e.turns, past: !!e.past, where: Array.isArray(e.where) ? e.where.map((w) => int(w, 0, x.venues.length - 1)) : [] })),
     people: x.people.map((p) => ({ name: str(p.name) || 'Someone', events: [...new Set((p.events || []).map((e) => int(e, 0, x.events.length - 1)))] })),
   };
   const plan = Array.isArray(x.plan) && x.plan.length === fest.events.length

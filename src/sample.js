@@ -11,6 +11,8 @@ const EVENTS = {
   Code: [['Coding Sprint', 120, [3], 2.2], ['Bug Hunt', 60, [3], 1.6], ['Web Design', 120, [3], 1.6], ['Robo Race', 90, [1, 4], 1.7], ['Paper Talks', 120, [2, 3], 1.2], ['Gaming', 150, [3], 2.1]],
   Art: [['Face Painting', 90, [4], 1.3], ['Rangoli', 120, [1, 4], 1.7], ['Sketching', 90, [4], 1.3], ['Photography', 60, [3, 4], 1.7], ['Clay Modelling', 90, [4], 0.9], ['Mehndi', 90, [4], 1.2], ['Collage', 60, [4], 0.8]],
 };
+// Events where people go on one after another, so an early or a late turn is possible.
+const TURNS = ['Solo Dance', 'Solo Singing', 'Instrumental', 'Beatbox', 'Duet Singing', 'Stand-up Comedy', 'Mono Acting', 'Extempore', 'Poetry Slam', 'Paper Talks'];
 const FIRST = 'Aarav Abinaya Aditi Ajay Akshara Amal Ananya Anjali Arjun Arun Asha Bala Bhavya Charan Deepa Devi Dinesh Divya Farah Fathima Gauri Gokul Hari Imran Indu Ishaan Jaya Jenny John Kabir Kala Karthik Kavin Kavya Keerthi Lakshmi Lavanya Leo Madhan Maya Meena Mohan Nandini Naveen Neha Nila Nithya Omar Pavithra Pooja Prakash Priya Rahul Raj Ravi Riya Rohan Sana Sanjay Sara Selvi Shreya Siddharth Sneha Suresh Swathi Tara Tejas Uma Varun Vidya Vijay Vikram Yamini Yusuf Zara'.split(' ');
 
 export function sampleFest(seed = 2027, count = 420) {
@@ -18,7 +20,7 @@ export function sampleFest(seed = 2027, count = 420) {
   // The order a committee would list them in: one from each type in turn.
   for (let i = 0; i < 7; i++) for (const type of types) {
     const e = EVENTS[type][i];
-    if (e) { events.push({ name: e[0], mins: e[1], where: e[2], type }); pull.push(e[3]); }
+    if (e) { events.push({ name: e[0], mins: e[1], where: e[2], type, turns: TURNS.includes(e[0]) }); pull.push(e[3]); }
   }
   const people = [], used = new Set();
   while (people.length < count) {

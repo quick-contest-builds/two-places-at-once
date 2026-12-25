@@ -19,6 +19,7 @@
   <section class="hero" aria-label="The fest at a glance">
     <div class="say">
       <h1><b id="count" aria-live="polite">0</b> <span id="countline"></span></h1>
+      <p id="turns" class="turnsline" hidden></p>
       <p id="story"></p>
       <div class="go">
         <button id="solve" class="main">Untangle it</button>
@@ -27,6 +28,7 @@
       <p id="status" class="status" role="status"></p>
     </div>
     <div class="stage">
+      <div id="whichday" class="whichday" role="group" aria-label="Day on show" hidden></div>
       <canvas id="scene" role="img" aria-label="The timetable as a 3D cloth. Each person is a thread. A red arch joins two events that one person signed up for and that run at the same time."></canvas>
       <div id="noscene" class="noscene" hidden>This browser can't draw the 3D picture. The timetable below works the same.</div>
       <div class="stagebar">
@@ -58,6 +60,7 @@
     <div id="p-who" role="tabpanel" aria-labelledby="tab-who" hidden>
       <div class="cols">
         <div><h2 id="whohead"></h2><div id="pairs"></div></div>
+        <div id="turnlist"></div>
         <div>
           <h2>Look someone up</h2>
           <label for="person">Name</label>
@@ -133,7 +136,7 @@
     <h3>3. Places</h3>
     <div id="places"></div><button id="addplace" class="soft">Add a place</button>
     <h3>4. Events</h3>
-    <p class="hint">Set how long each one takes, and tick places only where it can't happen just anywhere.</p>
+    <p class="hint">Set how long each one takes, and tick places only where it can't happen just anywhere. "In turns" is for events where people go on one after another, like solo singing.</p>
     <div class="row fields"><div><label for="allmins">Set every event to</label><select id="allmins"></select></div>
       <div><label for="gap">Time to walk between places</label><select id="gap"><option value="0">none</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option></select></div></div>
     <div id="events"></div>

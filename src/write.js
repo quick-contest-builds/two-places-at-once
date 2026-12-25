@@ -37,6 +37,24 @@ export function dayOf(fest, plan, who) {
   return out.join('\n');
 }
 
+// One person's events as a calendar file. `turns` holds their early or late turns, if they were given any.
+export function toCalendar(fest, plan, who, date, turns = []) {
+  const [y, m, d] = date.split('-').map(Number), two = (n) => String(n).padStart(2, '0');
+  const stamp = (day, min) => { const t = new Date(Date.UTC(y, m - 1, d + day, 0, min)); return `${t.getUTCFullYear()}${two(t.getUTCMonth() + 1)}${two(t.getUTCDate())}T${two(t.getUTCHours())}${two(t.getUTCMinutes())}00`; };
+  const text = (s) => String(s).replace(/([\\,;])/g, '\\$1').replace(/\n/g, '\\n');
+  // Lines longer than 75 bytes have to be folded.
+  const fold = (l) => { const out = []; let now = '', size = 0; for (const c of l) { const b = new TextEncoder().encode(c).length; if (size + b > 73) { out.push(now); now = ' '; size = 1; } now += c; size += b; } return [...out, now].join('\r\n'); };
+  const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Two Places at Once//EN'];
+  for (const e of inOrder(fest, plan, fest.people[who].events)) {
+    const p = plan[e], turn = turns.find((x) => x.e === e);
+    out.push('BEGIN:VEVENT', `UID:${date}-${e}-${who}@two-places-at-once`, `DTSTAMP:${stamp(0, 0)}Z`, `DTSTART:${stamp(p.d, p.t)}`, `DTEND:${stamp(p.d, p.t + fest.events[e].mins)}`, `SUMMARY:${text(fest.events[e].name)}`, `LOCATION:${text(fest.venues[p.v].name)}`);
+    if (turn) out.push(`DESCRIPTION:${text(`Your turn: ${turnWords(turn)}.`)}`);
+    out.push('END:VEVENT');
+  }
+  return [...out, 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
+}
+export const turnWords = (x) => `number ${x.nth} of ${x.of}, about ${clock(Math.round(x.from / 5) * 5)}`;
+
 export function clashMessage(fest, plan, c) {
   const d = fest.days[plan[c.a].d].name, line = (e) => `${fest.events[e].name} (${span(fest, plan, e)}, ${fest.venues[plan[e].v].name})`;
   const names = c.people.map((i) => fest.people[i].name).join(', ');

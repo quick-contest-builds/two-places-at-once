@@ -82,7 +82,7 @@ test('hints tell the true count for every place', () => {
 
 test('losing a venue leaves the past alone and keeps out of the closed place', () => {
   const f = sampleFest(), plan = P.draftBySheet(f), from = 780;
-  const r = P.loseVenue(f, plan, { v: 1, day: 0, from }, { ms: 500 });
+  const r = P.replan(f, plan, { v: 1, day: 0, from }, { ms: 500 });
   assert.equal(r.unplaced, 0);
   assert.ok(legal(r.fest, r.plan));
   plan.forEach((p, e) => {
@@ -112,4 +112,32 @@ test('every idea is a fest the search can use', () => {
   const f = sampleFest(6, 120), plan = P.draftByEye(f);
   assert.ok(P.ideas(f).length >= 4);
   for (const i of P.ideas(f)) assert.ok(legal(i.fest, P.solve(i.fest, P.fillGaps(i.fest, plan), { ms: 80 }).plan), i.text);
+});
+
+test('early and late turns: everyone counted as helped can really do all their events', () => {
+  for (const seed of [2027, 41, 77]) {
+    const f = sampleFest(seed), plan = P.solve(f, P.draftByEye(f), { tries: 3e5 }).plan, g = P.giveTurns(f, plan), used = new Set();
+    assert.equal(g.left + g.helped.length, P.countDoubleBooked(f, plan));
+    assert.ok(g.helped.length > 0);
+    for (const x of g.list) {
+      assert.ok(f.events[x.e].turns);
+      const key = x.e + ':' + x.nth; assert.ok(!used.has(key)); used.add(key); // no two people share a turn
+      assert.ok(x.from >= plan[x.e].t && x.to <= plan[x.e].t + f.events[x.e].mins + 1e-6);
+    }
+    for (const i of g.helped) {
+      const when = f.people[i].events.map((e) => { const x = g.list.find((y) => y.who === i && y.e === e), p = plan[e]; return { d: p.d, v: p.v, a: x ? x.from : p.t, b: x ? x.to : p.t + f.events[e].mins }; });
+      when.forEach((x, k) => when.slice(k + 1).forEach((y) => { const w = x.v === y.v ? 0 : f.gap; assert.ok(x.d !== y.d || x.b + w <= y.a + 1e-6 || y.b + w <= x.a + 1e-6); }));
+    }
+  }
+});
+
+test('no turns are handed out unless an event is marked as running in turns', () => {
+  const f = sampleFest(5); f.events.forEach((e) => (e.turns = false));
+  const plan = P.draftByEye(f), g = P.giveTurns(f, plan);
+  assert.equal(g.helped.length, 0); assert.equal(g.left, P.countDoubleBooked(f, plan));
+});
+
+test('the same fest gives the same timetable every time', () => {
+  const f = sampleFest(9, 150), go = () => P.solve(f, P.draftByEye(f), { tries: 1e5, ms: Infinity });
+  assert.deepEqual(go().plan, go().plan);
 });

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { table, guess, readSheet, readTime, checkFest } from '../src/read.js';
-import { toCSV, toMessage, clock, clashMessage, dayOf } from '../src/write.js';
+import { toCSV, toMessage, clock, clashMessage, dayOf, toCalendar } from '../src/write.js';
 import { sampleFest } from '../src/sample.js';
 import * as P from '../src/plan.js';
 
@@ -58,4 +58,16 @@ test('what gets sent', () => {
   const c = P.clashes(f, plan)[0];
   assert.ok(clashMessage(f, plan, c).includes(f.people[c.people[0]].name));
   assert.equal(dayOf(f, plan, 0).split('\n').length, 1 + f.people[0].events.length);
+});
+test('a comma inside brackets stays in the event name', () => {
+  assert.deepEqual(read('Name,Roll,Events\nA,1,"Dance (solo, duet), Quiz"\nB,2,"Quiz, Dance (solo, duet)"\n').events, ['Dance (solo, duet)', 'Quiz']);
+});
+test('without a roll number, joined names come with a warning', () => {
+  assert.match(read('Name,Events\nAsha,"Quiz, Song"\nAsha,"Song, Quiz"\n').notes.join(' '), /same name/);
+});
+test('a calendar file', () => {
+  const f = sampleFest(4, 60), plan = P.draftByEye(f), ics = toCalendar(f, plan, 0, '2027-01-30');
+  assert.equal(ics.match(/BEGIN:VEVENT/g).length, f.people[0].events.length);
+  assert.ok(ics.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75));
+  const e = f.people[0].events.find((x) => plan[x].d === 1); if (e !== undefined) assert.ok(ics.includes('DTSTART:20270131T'));
 });
