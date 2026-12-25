@@ -32,7 +32,7 @@ Every college fest and school sports day has the same week. The sign-up form clo
 - **Dares you to beat it.** Press or drag any event, and each free slot shows what the total would become. ([app.js](src/app.js))
 - **Gives early and late turns.** In events where people go one by one, going first in one and last in the other saves both. ([giveTurns](src/plan.js))
 - **Names who still loses out**, with a message ready to send them.
-- **Plans around rain.** Lose a stage at 1 pm: 41 double-booked with a quick fix, 30 with this, and only 3 events move.
+- **Plans around rain.** Lose a stage at 1 pm and, in the test fests, a quick fix leaves 41 people double-booked. This leaves 30 and moves only 3 events.
 - **Tells you what would help.** Another room, a longer day or shorter events, each tried as a full timetable.
 - **Hands it out.** A group message, a spreadsheet, a printout, and a calendar file for each person.
 
