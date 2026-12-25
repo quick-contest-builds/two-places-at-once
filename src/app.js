@@ -3,13 +3,15 @@ import { sampleFest } from './sample.js';
 import { table, guess, readSheet, readTime, checkFest, LIMITS } from './read.js';
 import { clock, span, inOrder, toCSV, toMessage, dayOf, clashMessage, toCalendar, turnWords } from './write.js';
 import { createView, DYES } from './view.js';
+import * as Shelf from './shelf.js';
+import { moment, rooms, callList } from './day.js';
 
 const $ = (id) => document.getElementById(id);
 // Every name on the page comes from someone's sheet, so text only ever goes in as text, never as HTML.
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in n ? (n[k] = v) : n.setAttribute(k, v); n.append(...kids); return n; };
 const some = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const KEY = 'two-places-at-once';
+let shelfId = null; // which of the saved fests is open, or null for the sample
 
 let fest, plan, eyePlan, history = [], picked = -1, marked = new Set(), busy = false, view = null, lost = null, solvedAt = null, given = null, pressed = 0;
 
@@ -45,8 +47,8 @@ function setBusy(on, words = '') {
 }
 
 /* ---------- the fest on show ---------- */
-function open(next, nextPlan, { own = false } = {}) {
-  fest = next; fest.sample = !own;
+function open(next, nextPlan, { own = false, id = null } = {}) {
+  fest = next; fest.sample = !own; shelfId = own ? id || Shelf.newId() : null; calling = null; look = null;
   eyePlan = P.draftByEye(fest);
   plan = nextPlan || eyePlan.slice();
   history = []; picked = -1; marked = new Set(); lost = null; solvedAt = null; pressed = 0;
@@ -54,7 +56,7 @@ function open(next, nextPlan, { own = false } = {}) {
   $('ideas').replaceChildren(); $('lost').replaceChildren(); $('oneday').replaceChildren(); $('person').value = '';
   $('names').replaceChildren(...fest.people.slice(0, 2000).map((p) => el('option', { value: p.name })));
   $('status').textContent = fest.sample ? 'This is a made-up fest. Press the button, or bring your own sign-up sheet.' : '';
-  fillLose(); draw();
+  fillLose(); draw(); drawShelf(); if (!$('dayscreen').hidden) drawDay();
 }
 const people = () => P.countDoubleBooked(fest, plan);
 const places = () => plan.filter((p) => !p).length;
@@ -308,21 +310,39 @@ const fileName = () => (fest.title || 'fest').replace(/[^\p{L}\p{N}]+/gu, '-').t
 let timer;
 function toast(t) { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(timer); timer = setTimeout(() => $('toast').classList.remove('on'), 2600); }
 
-function keep() { if (fest.sample) return; try { localStorage.setItem(KEY, JSON.stringify({ ...fest, plan })); } catch { /* private window or full: the page still works */ } }
-function remembered() { try { const s = localStorage.getItem(KEY); return s ? checkFest(JSON.parse(s)) : null; } catch { return null; } }
+let warned = false;
+function keep() {
+  if (fest.sample) return;
+  if (!Shelf.save(shelfId, fest, plan) && !warned) { warned = true; toast('This device has no room to keep the fest. Save it to a file instead.'); }
+}
+function drawShelf() {
+  const own = Shelf.list(), here = (v, t) => el('option', { value: v, selected: (shelfId || 'sample') === v }, t);
+  $('fests').replaceChildren(...own.map((f) => here(f.id, f.title)), here('sample', 'Sample fest'));
+  $('own').textContent = 'New fest'; $('edit').hidden = fest.sample;
+}
+function openSaved(id) {
+  const x = id === 'sample' ? null : Shelf.load(id);
+  if (id !== 'sample' && !x) { toast('That fest could not be read.'); Shelf.remove(id); }
+  if (x) { open(x.fest, x.plan && P.fillGaps(x.fest, x.plan), { own: true, id }); Shelf.setLast(id); } else { open(sampleFest()); Shelf.setLast(null); }
+}
 
 /* ---------- your own fest ---------- */
 let form = null, rows = null, col = null;
 const MINS = [15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360];
 const lasts = (m) => (m < 60 ? `${m} min` : `${m / 60} h`.replace('.5', '½').replace('0½', '½').replace('1.25', '1¼'));
-function openSetup() {
-  if ($('setup').hidden) {
-    form = fest.sample
-      ? { title: 'My fest', gap: 10, days: [{ name: 'Day 1', start: 540, end: 1020 }], venues: [{ name: 'Main hall' }, { name: 'Ground' }, { name: 'Room 1' }], events: [], people: [] }
+let editing = null;
+function openSetup(fresh) {
+  showMode('plan');
+  if ($('setup').hidden || fresh === (editing !== null)) {
+    editing = fresh ? null : shelfId;
+    form = fresh
+      ? { title: '', date: '', gap: 10, days: [{ name: 'Day 1', start: 540, end: 1020 }], venues: [{ name: 'Main hall' }, { name: 'Ground' }, { name: 'Room 1' }], events: [], people: [] }
       : copyOf({ ...fest, from: undefined, venues: fest.venues.map((v) => ({ name: v.name })), events: fest.events.map((e) => ({ ...e, lock: false, past: false })) });
+    form.was = JSON.stringify(form.events.map((e) => e.name)) + form.people.length;
     rows = null; $('paste').value = ''; $('found').hidden = true; $('setupwarn').textContent = '';
   }
-  $('setup').hidden = false; $('forget').hidden = fest.sample; drawForm();
+  $('setup').hidden = false; $('forget').hidden = fresh; $('setuphead').textContent = fresh ? 'A new fest' : 'Change this fest';
+  $('festname').value = form.title; $('setupdate').value = form.date || ''; drawForm();
   $('setup').scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); $('setuphead').tabIndex = -1; $('setuphead').focus({ preventScroll: true });
 }
 const copyOf = (x) => JSON.parse(JSON.stringify(x));
@@ -371,15 +391,73 @@ function useSheet() {
 const EXAMPLE = () => { const f = sampleFest(77, 60), out = [['Timestamp', 'Full name', 'Roll number', 'Which events will you join?']]; f.people.forEach((p, i) => out.push([`12/1/2026 10:${String(i % 60).padStart(2, '0')}:00`, p.name, String(2601 + i), `"${p.events.filter((e) => e < 14).concat(p.events[0] % 14).filter((e, k, a) => a.indexOf(e) === k).map((e) => f.events[e].name).join(', ')}"`])); return out.map((r) => r.join(',')).join('\n'); };
 function make() {
   const warn = (t) => { $('setupwarn').textContent = t; };
-  form.gap = +$('gap').value;
+  form.gap = +$('gap').value; form.title = $('festname').value.trim() || `Fest ${Shelf.list().length + 1}`; form.date = $('setupdate').value;
   if (!form.people.length || form.events.length < 2) return warn('Paste a sign-up sheet with at least two events first.');
   if (form.days.some((d) => d.end <= d.start)) return warn('One of the days ends before it starts.');
   const long = form.events.find((e) => form.days.every((d) => e.mins > d.end - d.start)); if (long) return warn(`${long.name} is longer than any of your days.`);
   let next; try { next = checkFest({ ...form, plan: null }).fest; } catch (e) { return warn(e.message); }
-  open(next, null, { own: true }); keep(); $('setup').hidden = true; showTab('table');
+  if (JSON.stringify(form.events.map((e) => e.name)) + form.people.length !== form.was) delete next.here;
+  open(next, null, { own: true, id: editing }); keep(); drawShelf(); navigator.storage?.persist?.(); $('setup').hidden = true; showTab('table');
   scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
   $('status').textContent = 'This is your fest, spread out by eye. Now untangle it.';
 }
+
+/* ---------- fest day ---------- */
+let look = null, calling = null, onlyMissing = false; // look = { d, m } when someone looks at another time than now
+function showMode(mode) {
+  const day = mode === 'day';
+  $('dayscreen').hidden = !day; $('planscreen').hidden = day;
+  $('mode-day').setAttribute('aria-pressed', day); $('mode-plan').setAttribute('aria-pressed', !day);
+  if (day) drawDay();
+}
+const spell = (d) => d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+function drawDay() {
+  const live = fest.date ? moment(fest, new Date()) : null, running = !live || look || live.state === 'on' || live.state === 'morning';
+  // Before the fest and between its days, nothing is on yet and everything is still to come.
+  const at = look || (live && { d: live.d, m: live.state === 'before' || live.state === 'evening' ? live.m - 1 : live.m }) || { d: 0, m: Math.min(fest.days[0].end - 30, fest.days[0].start + 150) }, day = fest.days[at.d];
+  $('firstdate').value = fest.date || ''; $('backtonow').hidden = !look || !live;
+  $('lookday').replaceChildren(...fest.days.map((d, i) => el('option', { value: i, selected: i === at.d }, d.name)));
+  const times = []; for (let t = day.start - 30; t <= day.end; t += 15) times.push(t);
+  const near = times.reduce((a, t) => (Math.abs(t - at.m) < Math.abs(a - at.m) ? t : a), times[0]);
+  $('looktime').replaceChildren(...times.map((t) => el('option', { value: t, selected: t === near }, clock(t))));
+  $('daytime').textContent = !live || look ? `${day.name}, ${clock(at.m)}` : live.state === 'on' || live.state === 'morning' ? clock(live.m) : live.state === 'before' ? (live.inDays === 1 ? 'Tomorrow' : `In ${live.inDays} days`) : live.state === 'evening' ? 'Done for today' : 'The fest is over';
+  $('daystate').textContent = look ? 'You are looking at another time than now.' : !live ? 'This is a preview. Set the date of the first day and this screen follows the clock.'
+    : { on: `${day.name}, live`, morning: `${day.name} starts at ${clock(day.start)}`, before: `${fest.title} starts on ${spell(new Date(fest.date + 'T00:00'))}`, evening: `Next up: ${day.name}, from ${clock(day.start)}`, after: 'Ticks and lists are still here if you need them.' }[live.state];
+  const slot = (e, kind) => {
+    if (e === null) return el('div', { className: 'free' }, kind === 'next' ? 'Nothing more today' : running ? 'Free now' : live.state === 'after' ? 'Finished' : 'Not started');
+    const p = plan[e], size = fest.people.filter((q) => q.events.includes(e)).length, here = (fest.here?.[e] || []).length, wait = p.t - at.m;
+    const b = el('button', { type: 'button', className: `slot ${kind}${calling === e ? ' on' : ''}` }, el('span', {}, kind === 'now' ? `Now, until ${clock(p.t + fest.events[e].mins)}` : `Next, ${clock(p.t)}${running && wait > 0 && wait <= 90 ? `, in ${wait} min` : ''}`), el('b', {}, fest.events[e].name), el('span', {}, `${here} of ${size} here`));
+    b.style.background = hue(e); b.style.setProperty('--c', hue(e)); b.onclick = () => { calling = e; drawDay(); if (innerWidth <= 860) $('call').scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }); };
+    return b;
+  };
+  $('rooms').replaceChildren(...rooms(fest, plan, at.d, at.m).map((r) => el('section', { className: 'room' }, el('h2', {}, fest.venues[r.v].name + (r.shut ? ', closed' : '')), el('div', { className: 'slots' }, slot(r.now, 'now'), slot(r.next, 'next')))));
+  drawCall();
+}
+function drawCall() {
+  const box = $('call');
+  if (calling === null || !plan[calling]) { box.replaceChildren(el('h2', {}, 'Call list'), el('p', { className: 'hint' }, 'Press an event to see who to call, and tick people off as they arrive.')); return; }
+  const e = calling, all = callList(fest, plan, given, e), here = new Set(fest.here?.[e] || []), tick = el('input', { type: 'checkbox', checked: onlyMissing });
+  const copy = el('button', { className: 'soft', type: 'button' }, 'Copy who is missing'), bar = el('i'), count = el('p', {});
+  const tally = () => { count.textContent = `${here.size} of ${all.length} here`; bar.style.width = `${all.length ? (100 * here.size) / all.length : 0}%`; };
+  tally(); tick.onchange = () => { onlyMissing = tick.checked; drawCall(); };
+  copy.onclick = () => copyText(`Missing for ${fest.events[e].name}, ${clock(plan[e].t)}, ${fest.venues[plan[e].v].name}:\n` + all.filter((x) => !here.has(x.who)).map((x) => fest.people[x.who].name).join('\n'));
+  box.replaceChildren(el('h2', {}, fest.events[e].name), el('p', { className: 'hint' }, `${fest.days[plan[e].d].name}, ${span(fest, plan, e)}, ${fest.venues[plan[e].v].name}. ${fest.events[e].turns ? 'In running order.' : 'By name.'}`), count, el('div', { className: 'meter' }, bar),
+    el('div', { className: 'row between' }, el('label', { className: 'tick' }, tick, 'Only who is missing'), copy),
+    el('ol', { className: 'roll' }, ...all.filter((x) => !onlyMissing || !here.has(x.who)).map((x) => {
+      const box2 = el('input', { type: 'checkbox', checked: here.has(x.who) }), row = el('li', { className: x.kind + (here.has(x.who) ? ' done' : '') }, el('label', {}, box2, el('span', {}, fest.people[x.who].name), ...(x.note ? [el('small', {}, x.note)] : [])));
+      box2.onchange = () => { box2.checked ? here.add(x.who) : here.delete(x.who); fest.here = { ...fest.here, [e]: [...here] }; row.classList.toggle('done', box2.checked); tally(); keep(); drawCounts(e, here.size, all.length); };
+      return row;
+    })));
+}
+// Ticking someone off only changes a number in the rooms, so the list keeps its place and its focus.
+function drawCounts(e, n, all) { document.querySelectorAll('#rooms .slot.on span:last-child').forEach((s) => (s.textContent = `${n} of ${all} here`)); }
+$('mode-plan').onclick = () => showMode('plan'); $('mode-day').onclick = () => showMode('day');
+$('firstdate').onchange = (e) => { fest.date = e.target.value; look = null; keep(); drawDay(); };
+$('lookday').onchange = (e) => { const d = +e.target.value; look = { d, m: Math.min(fest.days[d].end, Math.max(fest.days[d].start, +$('looktime').value)) }; drawDay(); };
+$('looktime').onchange = (e) => { look = { d: +$('lookday').value, m: +e.target.value }; drawDay(); };
+$('backtonow').onclick = () => { look = null; drawDay(); };
+let minute = -1; // follow the clock, but redraw only when the minute turns
+setInterval(() => { const m = new Date().getMinutes(); if (m === minute) return; minute = m; if (!$('dayscreen').hidden && !look && fest?.date && !$('dayscreen').contains(document.activeElement?.closest('.now'))) { const top = document.querySelector('.roll')?.scrollTop || 0; drawDay(); const n = document.querySelector('.roll'); if (n) n.scrollTop = top; } }, 5000);
 
 /* ---------- tabs and buttons ---------- */
 const TABS = ['table', 'who', 'help', 'lose', 'send'];
@@ -396,17 +474,18 @@ $('copymessage').onclick = () => copyText(toMessage(fest, plan));
 $('csv').onclick = () => download(fileName() + '-timetable.csv', '\uFEFF' + toCSV(fest, plan), 'text/csv');
 $('save').onclick = () => download(fileName() + '.json', JSON.stringify({ ...fest, plan }), 'application/json');
 $('print').onclick = () => { picked = -1; focusOff(); drawGrid(); window.print(); };
-$('open').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const x = checkFest(JSON.parse(await f.text())); open(x.fest, x.plan, { own: true }); keep(); toast('Opened.'); } catch (err) { toast(err instanceof SyntaxError ? 'This file is not a saved fest.' : err.message); } };
-$('own').onclick = openSetup; $('closesetup').onclick = () => { $('setup').hidden = true; $('own').focus(); };
+$('open').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const x = checkFest(JSON.parse(await f.text())); open(x.fest, x.plan, { own: true }); keep(); drawShelf(); toast('Opened and saved on this device.'); } catch (err) { toast(err instanceof SyntaxError ? 'This file is not a saved fest.' : err.message); } };
+$('own').onclick = () => openSetup(true); $('edit').onclick = () => openSetup(false); $('fests').onchange = (e) => { if (!busy) openSaved(e.target.value); else drawShelf(); }; $('closesetup').onclick = () => { $('setup').hidden = true; $('own').focus(); };
 $('paste').oninput = () => { clearTimeout(readPaste.t); readPaste.t = setTimeout(readPaste, 250); };
 $('sheet').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (/\.xlsx?$/i.test(f.name)) { $('setupwarn').textContent = 'Save the Excel file as CSV first, or copy the cells and paste them.'; return; } $('paste').value = await f.text(); readPaste(); };
 $('example').onclick = () => { $('paste').value = EXAMPLE(); readPaste(); };
 for (const id of ['kind', 'namecol', 'idcol', 'eventcol']) $(id).onchange = useSheet;
 $('addday').onclick = () => { const d = form.days[form.days.length - 1]; form.days.push({ name: `Day ${form.days.length + 1}`, start: d.start, end: d.end }); drawForm(); };
-$('addplace').onclick = () => { form.venues.push({ name: `Place ${form.venues.length + 1}` }); drawForm(); };
+$('addplace').onclick = () => { let n = 1; while (form.venues.some((v) => v.name === `Place ${n}`)) n++;
+  form.venues.push({ name: `Place ${n}` }); drawForm(); };
 $('allmins').onchange = (e) => { if (e.target.value) { form.events.forEach((x) => (x.mins = +e.target.value)); drawEvents(); } };
 $('make').onclick = make;
-$('forget').onclick = () => { try { localStorage.removeItem(KEY); } catch { /* nothing kept */ } $('setup').hidden = true; open(sampleFest()); toast('Forgotten. This is the sample again.'); };
+$('forget').onclick = () => { if (!confirm(`Delete ${fest.title} from this device? This can't be undone.`)) return; const id = shelfId; $('setup').hidden = true; open(sampleFest()); Shelf.remove(id); drawShelf(); toast('Deleted. This is the sample fest.'); };
 
 /* ---------- the 3D picture ---------- */
 function startView() {
@@ -433,6 +512,8 @@ function startView() {
   // The names on the cloth are drawn into a picture, so the typeface has to be here first.
   try { await Promise.race([document.fonts.load('650 40px "Anek Latin"'), new Promise((r) => setTimeout(r, 2500))]); } catch { /* the fallback typeface will do */ }
   startView(); focusOff();
-  const mine = remembered();
-  if (mine) open(mine.fest, mine.plan && P.fillGaps(mine.fest, mine.plan), { own: true }); else open(sampleFest());
+  openSaved(Shelf.last() || 'sample');
+  // On the day itself, or from the icon's own shortcut, go straight to the fest day screen.
+  if (location.hash === '#day' || (fest.date && moment(fest, new Date()).state === 'on')) showMode('day');
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => { /* works without it, only not offline */ });
 })();

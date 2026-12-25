@@ -71,3 +71,9 @@ test('a calendar file', () => {
   assert.ok(ics.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75));
   const e = f.people[0].events.find((x) => plan[x].d === 1); if (e !== undefined) assert.ok(ics.includes('DTSTART:20270131T'));
 });
+test('ticks and the date come back from a saved fest, and odd ones are refused', () => {
+  const f = { ...sampleFest(4, 60), date: '2027-01-29', here: { 2: [0, 5, 5], 999: [1] } }, back = checkFest(JSON.parse(JSON.stringify(f))).fest;
+  assert.equal(back.date, '2027-01-29'); assert.deepEqual(back.here, { 2: [0, 5] });
+  assert.equal(checkFest({ ...f, date: '<b>' }).fest.date, '');
+  assert.throws(() => checkFest({ ...f, here: { 2: [9999] } }));
+});

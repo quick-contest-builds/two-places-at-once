@@ -116,6 +116,10 @@ export function checkFest(x) {
     events: x.events.map((e) => ({ name: str(e.name) || 'Event', mins: int(e.mins, 15, 720), type: str(e.type, 30), lock: !!e.lock, turns: !!e.turns, past: !!e.past, where: Array.isArray(e.where) ? e.where.map((w) => int(w, 0, x.venues.length - 1)) : [] })),
     people: x.people.map((p) => ({ name: str(p.name) || 'Someone', events: [...new Set((p.events || []).map((e) => int(e, 0, x.events.length - 1)))] })),
   };
+  if (x.here && typeof x.here === 'object') { // who has been ticked off, by event
+    fest.here = {};
+    for (const [e, who] of Object.entries(x.here)) if (fest.events[e] && Array.isArray(who)) fest.here[+e] = [...new Set(who.map((w) => int(w, 0, Math.max(0, fest.people.length - 1))))];
+  }
   const plan = Array.isArray(x.plan) && x.plan.length === fest.events.length
     ? x.plan.map((p) => (p ? { d: int(p.d, 0, fest.days.length - 1), t: int(p.t, 0, 1680), v: int(p.v, 0, fest.venues.length - 1) } : null)) : null;
   return { fest, plan };

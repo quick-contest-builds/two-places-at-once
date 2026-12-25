@@ -3,19 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Two Places at Once: fest timetables that people can actually attend</title>
+<title>Two Places at Once</title>
 <meta name="description" content="Paste a fest or sports-day sign-up sheet and get a timetable that people can actually attend.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#171a3f">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <p class="mark"><svg viewBox="0 0 32 20" aria-hidden="true"><path d="M4 17C4 -2 28 -2 28 17" fill="none" stroke="#ff4a3d" stroke-width="3" stroke-linecap="round"/><rect x="0" y="15" width="9" height="5" rx="1" fill="#f4a62a"/><rect x="23" y="15" width="9" height="5" rx="1" fill="#3dbfb0"/></svg><span>Two Places at Once</span></p>
-  <button id="own" class="quiet">Use my sign-up sheet</button>
+  <div class="bar">
+    <label for="fests" class="sr">Fest</label><select id="fests"></select>
+    <button id="own" class="quiet">New fest</button>
+    <div class="modes" role="group" aria-label="Screen"><button id="mode-plan" aria-pressed="true">Plan</button><button id="mode-day" aria-pressed="false">Fest day</button></div>
+  </div>
 </header>
 
 <main>
+  <section id="dayscreen" class="dayscreen" hidden aria-label="Fest day">
+    <div class="now">
+      <div><h1 id="daytime"></h1><p id="daystate"></p></div>
+      <div class="row fields">
+        <div id="datebox"><label for="firstdate">First day of the fest</label><input id="firstdate" type="date"></div>
+        <div><label for="lookday">Look at</label><select id="lookday"></select></div>
+        <div><label for="looktime" class="sr">Time</label><select id="looktime"></select></div>
+        <button id="backtonow" class="quiet" hidden>Back to now</button>
+      </div>
+    </div>
+    <div class="dayrow">
+      <div id="rooms" class="rooms"></div>
+      <div id="call" class="call" tabindex="-1" aria-live="off"></div>
+    </div>
+  </section>
+  <div id="planscreen">
   <section class="hero" aria-label="The fest at a glance">
     <div class="say">
       <h1><b id="count" aria-live="polite">0</b> <span id="countline"></span></h1>
@@ -52,15 +75,13 @@
     <div id="p-table" role="tabpanel" aria-labelledby="tab-table">
       <div class="row between">
         <p id="tablehint" class="hint"></p>
-        <div class="row"><button id="undo" class="soft" disabled>Undo</button></div>
+        <div class="row"><button id="edit" class="soft" hidden>Change this fest</button><button id="undo" class="soft" disabled>Undo</button></div>
       </div>
       <div id="grid"></div>
     </div>
 
     <div id="p-who" role="tabpanel" aria-labelledby="tab-who" hidden>
       <div class="cols">
-        <div><h2 id="whohead"></h2><div id="pairs"></div></div>
-        <div id="turnlist"></div>
         <div>
           <h2>Look someone up</h2>
           <label for="person">Name</label>
@@ -68,6 +89,10 @@
           <datalist id="names"></datalist>
           <div id="oneday"></div>
         </div>
+        <div id="turnlist"></div>
+        <div><h2 id="whohead"></h2><div id="pairs"></div></div>
+        
+        
       </div>
     </div>
 
@@ -114,6 +139,8 @@
     <div class="row between"><h2 id="setuphead">Your own fest</h2><button id="closesetup" class="soft">Close</button></div>
     <p class="hint">Names stay on this device. The page has no server and is not allowed to send anything anywhere.</p>
 
+    <label for="festname">Name of the fest</label><input id="festname" maxlength="60" autocomplete="off">
+
     <h3>1. Sign-ups</h3>
     <p>Open the answers in Google Sheets or Excel, select everything, copy, and paste here.</p>
     <textarea id="paste" rows="6" spellcheck="false" aria-label="Sign-up sheet" placeholder="Name, Roll no, Events&#10;Asha, 101, &quot;Solo Dance, Debate&quot;&#10;Bala, 102, Quiz"></textarea>
@@ -132,7 +159,7 @@
     </div>
 
     <h3>2. Days</h3>
-    <div id="days"></div><button id="addday" class="soft">Add a day</button>
+    <div id="days"></div><div class="row fields"><div><label for="setupdate">Date of the first day, if you know it</label><input id="setupdate" type="date"></div></div><button id="addday" class="soft">Add a day</button>
     <h3>3. Places</h3>
     <div id="places"></div><button id="addplace" class="soft">Add a place</button>
     <h3>4. Events</h3>
@@ -141,14 +168,15 @@
       <div><label for="gap">Time to walk between places</label><select id="gap"><option value="0">none</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option></select></div></div>
     <div id="events"></div>
     <p id="setupwarn" class="warn" role="alert"></p>
-    <div class="row"><button id="make" class="dark">Make the timetable</button><button id="forget" class="soft" hidden>Forget this fest and go back to the sample</button></div>
+    <div class="row"><button id="make" class="dark">Make the timetable</button><button id="forget" class="soft" hidden>Delete this fest from the device</button></div>
   </section>
+  </div>
 </main>
 
 <footer>
-  <p>The sample fest and every name in it are made up. Built for Cosmo Hacks 2026.</p>
+  <p>The sample fest and every name in it are made up.</p>
 </footer>
 <div id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="src/app.js"></script>
+<script type="module" src="../src/app.js"></script>
 </body>
 </html>
