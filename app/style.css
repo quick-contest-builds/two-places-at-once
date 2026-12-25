@@ -37,11 +37,11 @@ button:disabled { opacity: .45; cursor: default; }
 .modes button { color: var(--haze); padding: 8px 16px; }
 .modes button[aria-pressed=true] { background: #fff; color: var(--ink); }
 
-.dayscreen .now { background: var(--night); color: #fff; padding: 8px clamp(16px, 3vw, 40px) 20px; display: flex; flex-wrap: wrap; gap: 8px 40px; justify-content: space-between; align-items: flex-end; }
-.now h1 { font-size: clamp(2.6rem, 7vw, 4.4rem); line-height: .95; font-weight: 800; font-stretch: 78%; }
-.now p { color: var(--haze); margin-top: 6px; }
-.now input, .now select { background: var(--strip); color: #fff; border-color: #6a70c4; color-scheme: dark; }
-.now .fields { margin: 0; }
+.clockbar { background: var(--night); color: #fff; padding: 8px clamp(16px, 3vw, 40px) 20px; display: flex; flex-wrap: wrap; gap: 8px 40px; justify-content: space-between; align-items: flex-end; }
+.clockbar h1 { font-size: clamp(2.6rem, 7vw, 4.4rem); line-height: .95; font-weight: 800; font-stretch: 78%; }
+.clockbar p { color: var(--haze); margin-top: 6px; }
+.clockbar input, .clockbar select { background: var(--strip); color: #fff; border-color: #6a70c4; color-scheme: dark; }
+.clockbar .fields { margin: 0; }
 .dayrow { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr); gap: 28px; padding: 22px clamp(16px, 3vw, 40px) 40px; align-items: start; }
 .rooms { display: grid; gap: 12px; }
 .room { background: var(--card); border: 1.5px solid var(--rule); border-radius: 10px; padding: 12px 14px 14px; }
@@ -61,7 +61,7 @@ button:disabled { opacity: .45; cursor: default; }
 .roll label { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 2px 12px; align-items: center; min-height: 48px; padding: 6px 2px; margin: 0; font-weight: 600; font-size: 1.05rem; cursor: pointer; }
 .roll input { width: 24px; height: 24px; min-height: 0; accent-color: var(--green); }
 .roll small { grid-column: 2; font-size: .92rem; font-weight: 500; color: var(--soft); } .roll .early small, .roll .late small, .roll .turn small { color: #7a4b00; font-weight: 600; } .roll .clash small { color: var(--deepred); font-weight: 600; }
-.roll .done { opacity: .5; }
+.roll .done { opacity: .85; text-decoration: line-through; text-decoration-color: #5b5d7d80; }
 
 .hero { background: var(--night); color: #fff; display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 12px clamp(12px, 2vw, 32px); padding: 8px clamp(16px, 3vw, 40px) 22px; align-items: center; }
 .say h1 { font-weight: 650; font-size: 1.5rem; line-height: 1.2; font-stretch: 90%; }
@@ -111,7 +111,7 @@ textarea { width: 100%; display: block; margin: 10px 0; line-height: 1.45; resiz
 .corner { position: sticky; left: 0; z-index: 6; background: var(--card); border-right: 1.5px solid var(--rule); }
 .hours span { position: absolute; top: 4px; transform: translateX(4px); white-space: nowrap; }
 .lane { position: relative; background-image: linear-gradient(90deg, var(--rule) 1px, transparent 1px); background-size: calc(100% / var(--hours)) 100%; }
-.shut { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(-45deg, #d9d1bf 0 8px, #ece4d1 8px 16px); display: grid; place-items: center; font-size: .85rem; font-weight: 650; color: var(--soft); overflow: hidden; }
+.shut { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(-45deg, #d9d1bf 0 8px, #ece4d1 8px 16px); display: grid; place-items: center; font-size: .85rem; font-weight: 650; color: var(--ink); overflow: hidden; }
 .ev { position: absolute; top: 5px; bottom: 5px; min-height: 0; border-radius: 6px; padding: 4px 7px; text-align: left; font-size: .9rem; line-height: 1.08; font-weight: 650; font-stretch: 86%; overflow: hidden; color: var(--ink); display: flex; flex-direction: column; justify-content: center; touch-action: manipulation; border: 2px solid transparent; }
 .ev small { font-weight: 600; font-size: .8rem; color: var(--deepred); background: #fffdf7d9; border-radius: 4px; padding: 0 4px; align-self: flex-start; margin-top: 2px; white-space: nowrap; }
 .ev.on { border-color: var(--ink); z-index: 3; opacity: .9; }
