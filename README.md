@@ -4,11 +4,13 @@
 
 ![The sample fest being untangled: 144 of 420 people needed in two places at once goes down to 31](docs/untangle.gif)
 
+*One sample fest with 420 made-up people: **144** double-booked when it is planned by eye, **31** with the app.*
+
 ### [▶ Run it in the browser](https://quick-contest-builds.github.io/two-places-at-once/app/) &nbsp;·&nbsp; [Install the app](https://quick-contest-builds.github.io/two-places-at-once/) &nbsp;·&nbsp; [Watch the demo](https://quick-contest-builds.github.io/two-places-at-once/docs/demo.mp4) &nbsp;·&nbsp; Cosmo Hacks 2026, College/University division
 
-## 137 people double-booked by eye. 27 with this.
+## Tested on 30 more fests: 137 double-booked by eye, 27 with this.
 
-| The same fest (420 people, 34 events), planned four ways | People double-booked |
+| How the fest is planned | People double-booked, middle of 30 fests |
 |---|---:|
 | Next free place, down the list | 203 |
 | Spread out by eye, similar events kept apart | 137 |
@@ -16,7 +18,7 @@
 | **Two Places at Once** | **27** |
 | **... with early and late turns** | **21** |
 
-Middle result over 30 made-up test fests. It had the lowest count in **all 30**. The by-hand rows are fixed rules that act like a careful organiser. Run it yourself: `npm run bench` ([code](bench/bench.js)).
+Each test fest is made up, with 420 people and 34 events. The app had the lowest count in **all 30**. "By eye" is a fixed rule in the code that stands in for a careful organiser: it spreads the events over the days and keeps similar ones from running together. It is not a real organiser's timetable. The spreadsheet row is a fixed rule too. Run it yourself: `npm run bench` repeats the sample and all 30 ([code](bench/bench.js)).
 
 ## The problem
 
@@ -32,7 +34,7 @@ Every college fest and school sports day has the same week. The sign-up form clo
 - **Dares you to beat it.** Press or drag any event, and each free slot shows what the total would become. ([app.js](src/app.js))
 - **Gives early and late turns.** In events where people go one by one, going first in one and last in the other saves both. ([giveTurns](src/plan.js))
 - **Names who still loses out**, with a message ready to send them.
-- **Plans around rain.** Lose a stage at 1 pm and, in the test fests, a quick fix leaves 42 people double-booked. This leaves 31 and moves only 3 events.
+- **Plans around rain.** Lose a stage at 1 pm on the first day, and a quick fix leaves 42 people double-booked. This leaves 31 and moves only 3 events (middle result over the test fests).
 - **Tells you what would help.** Another room, a longer day or shorter events, each tried as a full timetable.
 - **Runs the day.** The fest day screen shows what is on now and next in every place, with the names to call, who asked for an early or late turn, and a tick for each person who turns up. ([day.js](src/day.js))
 - **Is a real app.** It installs with its own icon on Android, iPhone and laptops, keeps as many fests as you like on the device, and works with no signal. ([sw.js](sw.js))

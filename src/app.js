@@ -55,7 +55,7 @@ function open(next, nextPlan, { own = false, id = null } = {}) {
   view?.setFest(fest); view?.setPlan(plan); drawDays();
   $('ideas').replaceChildren(); $('lost').replaceChildren(); $('oneday').replaceChildren(); $('person').value = '';
   $('names').replaceChildren(...fest.people.slice(0, 2000).map((p) => el('option', { value: p.name })));
-  $('status').textContent = fest.sample ? 'This is a made-up fest. Press the button, or bring your own sign-up sheet.' : '';
+  $('status').textContent = fest.sample ? 'This is the sample fest, and everyone in it is made up. Press the button, or bring your own sign-up sheet.' : '';
   fillLose(); draw(); drawShelf(); if (!$('dayscreen').hidden) drawDay();
 }
 const people = () => P.countDoubleBooked(fest, plan);

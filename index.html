@@ -25,7 +25,8 @@
       <button id="install">Install the app</button>
       <p class="small" id="note">Free. No account. Works offline.</p>
     </div>
-    <video class="loop" src="docs/untangle.mp4" width="1200" height="700" autoplay muted loop playsinline preload="auto" aria-label="The app untangling a sample fest: 144 of 420 people needed in two places at once goes down to 31"></video>
+    <figure><video class="loop" src="docs/untangle.mp4" width="1200" height="700" autoplay muted loop playsinline preload="auto" aria-label="The app untangling a sample fest: 144 of 420 people needed in two places at once goes down to 31"></video>
+      <figcaption>One sample fest with 420 made-up people: <b>144</b> double-booked when it is planned by eye, <b>31</b> with the app.</figcaption></figure>
   </div>
   <nav class="wrap" aria-label="On this page"><a href="#how">How to install</a><a href="#use">How to use it</a><a href="#video">Video</a><a href="#features">Features</a><a href="#results">Results</a><a href="#code">Code</a></nav>
 </header>
@@ -57,7 +58,7 @@
     <ol class="steps">
       <li><h3>Add your sign-up list</h3><p>Press <b>New fest</b>. Copy the answers from Google Sheets or Excel and paste them, or choose a CSV file.</p><video class="clip" muted loop playsinline preload="none" src="docs/step-1.mp4" poster="docs/step-1.webp" width="720" height="408" aria-label="The sign-up list being pasted in, and the app finding 420 people and 34 events"></video></li>
       <li><h3>Say when and where</h3><p>Fill in your days and places, and how long each event takes.</p><video class="clip" muted loop playsinline preload="none" src="docs/step-2.mp4" poster="docs/step-2.webp" width="720" height="408" aria-label="Days, places and event lengths being filled in"></video></li>
-      <li><h3>Untangle it</h3><p>Press <b>Untangle it</b>. The red arches are people needed in two places at once. Watch most of them go.</p><video class="clip" muted loop playsinline preload="none" src="docs/step-3.mp4" poster="docs/step-3.webp" width="720" height="408" aria-label="The count going from 144 to 31 as the events move, then the finished timetable"></video></li>
+      <li><h3>Untangle it</h3><p>Press <b>Untangle it</b>. The red arches are people needed in two places at once. On the sample list the count drops from 144 to 31.</p><video class="clip" muted loop playsinline preload="none" src="docs/step-3.mp4" poster="docs/step-3.webp" width="720" height="408" aria-label="The count going from 144 to 31 as the events move, then the finished timetable"></video></li>
       <li><h3>Settle the rest</h3><p><b>Who still clashes</b> names everyone who is left, says who should go early or late, and writes the message to them.</p><video class="clip" muted loop playsinline preload="none" src="docs/step-4.mp4" poster="docs/step-4.webp" width="720" height="408" aria-label="The list of people who still clash, and one person being looked up"></video></li>
       <li><h3>Send it out</h3><p><b>Send it out</b> gives you a message for the group, a spreadsheet and a printout. Under <b>Who still clashes</b>, anyone can be looked up for their own calendar file.</p><video class="clip" muted loop playsinline preload="none" src="docs/step-5.mp4" poster="docs/step-5.webp" width="720" height="408" aria-label="The timetable being copied as a message, then downloaded"></video></li>
       <li><h3>Run the day</h3><p><b>Fest day</b> shows what is on now and next in every place, with the names to call and tick off.</p><video class="clip" muted loop playsinline preload="none" src="docs/step-6.mp4" poster="docs/step-6.webp" width="720" height="408" aria-label="Names being ticked off on the Fest day screen"></video></li>
@@ -82,8 +83,8 @@
   </section>
 
   <section id="results" class="wrap">
-    <h2>137 people double-booked by eye. 27 with this.</h2>
-    <p class="sub">The middle result over 30 made-up test fests, each with 420 people and 34 events. Fewer is better.</p>
+    <h2>Tested on 30 more fests: 137 double-booked by eye, 27 with the app.</h2>
+    <p class="sub">People double-booked, middle result of 30 made-up fests with 420 people and 34 events each. Fewer is better.</p>
     <dl class="bars">
       <div class="b203"><dt>Next free place, down the list</dt><dd><i></i>203</dd></div>
       <div class="b137"><dt>Spread out by eye</dt><dd><i></i>137</dd></div>
@@ -91,7 +92,7 @@
       <div class="b27 ours"><dt>Two Places at Once</dt><dd><i></i>27</dd></div>
       <div class="b21 ours"><dt>With early and late turns</dt><dd><i></i>21</dd></div>
     </dl>
-    <p class="sub">It had the lowest count in all 30. The by-hand rows are fixed rules that act like a careful organiser.</p>
+    <p class="sub">The app had the lowest count in all 30. “By eye” is a fixed rule in the code that stands in for a careful organiser: it spreads the events over the days and keeps similar ones from running together. It is not a real organiser’s timetable. The spreadsheet row is a fixed rule too.</p>
   </section>
 
   <section id="code" class="wrap last">
