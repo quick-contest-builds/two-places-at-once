@@ -40,6 +40,8 @@ h3 { font-size: 1.3rem; line-height: 1.2; font-weight: 750; font-stretch: 90%; }
 .steps li { counter-increment: s; position: relative; padding-left: 58px; }
 .steps li::before { content: counter(s); position: absolute; left: 0; top: -2px; width: 40px; height: 40px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 750; font-size: 1.15rem; padding-top: 2px; }
 .steps p { margin-top: 4px; }
+.steps li { display: grid; align-content: space-between; }
+.clip { width: 100%; margin-top: 14px; border-radius: 10px; border: 1.5px solid var(--rule); background: var(--card); }
 
 #video video { width: 100%; border-radius: 12px; margin-top: 20px; background: var(--night); aspect-ratio: 16 / 9; }
 .feature { display: grid; grid-template-columns: 4fr 8fr; gap: clamp(18px, 4vw, 52px); align-items: center; margin-top: 34px; }
@@ -67,5 +69,6 @@ footer { border-top: 1.5px solid var(--rule); padding: 20px 0 34px; color: var(-
   .feature:nth-of-type(even) > div { order: 0; }
   nav a { flex: 1 1 auto; text-align: center; min-height: 44px; }
 }
+@media (max-width: 860px) { .steps li { padding-left: 0; } .steps h3, .steps p { margin-left: 54px; } }
 @media (max-width: 480px) { #install { width: 100%; } .b203 i { width: 78%; } .b137 i { width: 52.6%; } .b49 i { width: 18.8%; } .b27 i { width: 10.4%; } .b21 i { width: 8.1%; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

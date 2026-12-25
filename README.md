@@ -4,7 +4,7 @@
 
 ![The sample fest being untangled: 144 of 420 people needed in two places at once goes down to 31](docs/untangle.gif)
 
-### [▶ Run it in the browser](https://quick-contest-builds.github.io/two-places-at-once/app/) &nbsp;·&nbsp; [Install the app](https://quick-contest-builds.github.io/two-places-at-once/) &nbsp;·&nbsp; [Watch the cartoon](https://quick-contest-builds.github.io/two-places-at-once/docs/demo.mp4) &nbsp;·&nbsp; Cosmo Hacks 2026, College/University division
+### [▶ Run it in the browser](https://quick-contest-builds.github.io/two-places-at-once/app/) &nbsp;·&nbsp; [Install the app](https://quick-contest-builds.github.io/two-places-at-once/) &nbsp;·&nbsp; [Watch the demo](https://quick-contest-builds.github.io/two-places-at-once/docs/demo.mp4) &nbsp;·&nbsp; Cosmo Hacks 2026, College/University division
 
 ## 137 people double-booked by eye. 27 with this.
 
@@ -48,7 +48,7 @@ Every college fest and school sports day has the same week. The sign-up form clo
 | **Functionality** | Goes from a pasted sheet to a finished timetable to running the day, on a laptop or a phone, online or off. Every feature above is in the live app. [app.js](src/app.js) |
 | **Technical implementation** | Simulated annealing over plain number arrays in a web worker, about 830,000 timetables compared in seconds. 31 tests, including one that checks the search against **every possible timetable** on small fests. [plan.js](src/plan.js), [tests](test/plan.test.js) |
 | **Impact and theme fit** | One real group, the student committee, and one job it does every term. Measured in people who no longer have to give up something they signed up for. [bench.js](bench/bench.js) |
-| **Presentation** | This page, a [hand-drawn cartoon](docs/demo.mp4) that follows one double-booked student, an [installation page](https://quick-contest-builds.github.io/two-places-at-once/), and one command that repeats every number here: `npm run check` |
+| **Presentation** | This page, a [demo film](docs/demo.mp4) that follows one double-booked student through a hand-drawn cartoon and then the app itself in six steps, an [installation page](https://quick-contest-builds.github.io/two-places-at-once/), and one command that repeats every number here: `npm run check` |
 
 ## Run it
 

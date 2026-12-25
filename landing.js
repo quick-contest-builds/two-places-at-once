@@ -26,7 +26,14 @@ $('install').onclick = async () => {
   $('how').focus({ preventScroll: true });
 };
 
-// Someone who asked for less motion gets the untangling with controls, not on a loop.
-if (matchMedia('(prefers-reduced-motion: reduce)').matches) { const v = document.querySelector('.loop'); v.autoplay = false; v.pause(); v.controls = true; }
+// The step clips load and play only while they are on screen. Someone who asked for less motion gets play buttons instead.
+const clips = [...document.querySelectorAll('.clip')];
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const v = document.querySelector('.loop'); v.autoplay = false; v.pause();
+  [v, ...clips].forEach((x) => { x.controls = true; });
+} else if ('IntersectionObserver' in window) {
+  const seen = new IntersectionObserver((list) => list.forEach(({ target, isIntersecting }) => { if (isIntersecting) target.play().catch(() => { target.controls = true; }); else target.pause(); }), { threshold: 0.4 });
+  clips.forEach((x) => seen.observe(x));
+} else clips.forEach((x) => { x.controls = true; });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* the page works without it */ });
