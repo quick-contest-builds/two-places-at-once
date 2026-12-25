@@ -60,12 +60,12 @@ test('matches a full search of every timetable on small fests', () => {
 });
 
 test('the count of the list of clashes agrees with the count of people', () => {
-  const f = sampleFest(3, 200), plan = P.draftByType(f), who = new Set(P.clashes(f, plan).flatMap((c) => c.people));
+  const f = sampleFest(3, 200), plan = P.draftByEye(f), who = new Set(P.clashes(f, plan).flatMap((c) => c.people));
   assert.equal(who.size, P.countDoubleBooked(f, plan));
 });
 
 test('the search respects rooms and locks, and beats every by-hand method on the sample', () => {
-  const f = sampleFest(), start = P.draftByType(f);
+  const f = sampleFest(), start = P.draftByEye(f);
   assert.ok(legal(f, start));
   f.events[4].lock = true;
   const r = P.solve(f, start, { ms: 1500 });
@@ -75,7 +75,7 @@ test('the search respects rooms and locks, and beats every by-hand method on the
 });
 
 test('hints tell the true count for every place', () => {
-  const f = sampleFest(8, 150), plan = P.draftByType(f), h = P.hints(f, plan, 3);
+  const f = sampleFest(8, 150), plan = P.draftByEye(f), h = P.hints(f, plan, 3);
   assert.ok(h.length > 5);
   for (const p of h) { const q = plan.slice(); q[3] = p; assert.equal(P.countDoubleBooked(f, q), p.n); assert.ok(P.fits(f, plan, 3, p)); }
 });
@@ -98,4 +98,18 @@ test('says so when there is no room', () => {
   const r = P.solve(f, P.draftInOrder(f), { ms: 200 });
   assert.equal(r.unplaced, 2);
   assert.ok(P.room(f).need > P.room(f).have);
+});
+
+test('gaps are filled without moving anything else, and a plan that no longer fits is mended', () => {
+  const f = sampleFest(6, 120), plan = P.draftByEye(f), holes = plan.map((p, i) => (i % 5 ? p : null)), full = P.fillGaps(f, holes);
+  assert.ok(legal(f, full));
+  holes.forEach((p, i) => p && assert.deepEqual(full[i], p));
+  const less = { ...f, days: f.days.map((d) => ({ ...d, end: d.end - 60 })) };
+  P.fillGaps(less, plan).forEach((p, e, all) => p && assert.ok(P.fits(less, all, e, p)));
+});
+
+test('every idea is a fest the search can use', () => {
+  const f = sampleFest(6, 120), plan = P.draftByEye(f);
+  assert.ok(P.ideas(f).length >= 4);
+  for (const i of P.ideas(f)) assert.ok(legal(i.fest, P.solve(i.fest, P.fillGaps(i.fest, plan), { ms: 80 }).plan), i.text);
 });
