@@ -6,6 +6,7 @@
 //   events: [{ name, mins, where?: [venue index], lock?: bool, type?: string }]
 //   people: [{ name, events: [event index] }]
 //   gap:    minutes people need to get from one event to the next
+//   from?:  { day, t }                       the fest has already got this far, so nothing can be put earlier
 // }
 // plan = one entry per event: { d: day, t: start minute, v: venue }, or null when it has no place yet.
 
@@ -77,7 +78,7 @@ export function* places(fest, e, step = stepOf(fest)) {
       for (let v = 0; v < fest.venues.length; v++) {
         if (!allowed(ev, v)) continue;
         const p = { d, t, v };
-        if (!fest.past || !fest.past(p)) yield p;
+        if (!fest.from || d > fest.from.day || (d === fest.from.day && t >= fest.from.t)) yield p;
       }
 }
 
@@ -125,14 +126,17 @@ const at = (p) => p.d * 1440 + p.t;
 // How it is done without a tool, 1: go down the list and take the next free place.
 export const draftInOrder = (fest) => firstFit(fest, all(fest), (_, __, p) => at(p) + p.v * 0.01);
 
-// 2: the same, but keep events of one type from running at the same time.
-export const draftByType = (fest) =>
+// 2: what a sensible committee does by eye: spread the events over the days, keep events of one type from
+// running at the same time, and keep few things going on at once.
+export const draftByEye = (fest) =>
   firstFit(fest, all(fest), (plan, e, p) => {
-    let same = 0;
+    let same = 0, busy = 0;
     plan.forEach((q, k) => {
-      if (q && q.d === p.d && fest.events[k].type === fest.events[e].type && q.t < p.t + fest.events[e].mins && p.t < q.t + fest.events[k].mins) same++;
+      if (!q || q.d !== p.d || q.t >= p.t + fest.events[e].mins || p.t >= q.t + fest.events[k].mins) return;
+      busy++;
+      if (fest.events[k].type && fest.events[k].type === fest.events[e].type) same++;
     });
-    return same * 1e6 + at(p) + p.v * 0.01;
+    return same * 1e6 + busy * 1e4 + at(p) + p.v * 0.01;
   });
 
 export function shared(fest) {
@@ -159,12 +163,12 @@ export function draftBySheet(fest) {
 //
 // cost = people double-booked + a little for each clashing pair + a lot for an event with no place
 //        + `moveCost` for every event that ends up away from `keep` (used when a plan changes on the day)
-export function createSearch(fest, start, { seed = 7, keep = null, moveCost = 0, frozen = null } = {}) {
+export function createSearch(fest, start, { seed = 7, keep = null, moveCost = 0 } = {}) {
   const R = rng(seed), n = fest.events.length, step = stepOf(fest), I = (k) => Math.floor(R() * k);
   const PAIR = 0.12, NOPLACE = 60;
   const byEvent = fest.events.map(() => []);
   fest.people.forEach((p, i) => p.events.forEach((e) => byEvent[e].push(i)));
-  const free = all(fest).filter((e) => !fest.events[e].lock && !(frozen && frozen[e]));
+  const free = all(fest).filter((e) => !fest.events[e].lock);
   const options = fest.events.map((_, e) => [...places(fest, e, step)]);
   let plan = start.slice();
   const pairsOf = (list) => {
@@ -231,8 +235,12 @@ export function createSearch(fest, start, { seed = 7, keep = null, moveCost = 0,
   };
 }
 
+// Runs a job that yields now and then all the way to its end.
+export function finish(steps) { let s; do s = steps.next(); while (!s.done); return s.value; }
+
 // Runs the search for about `ms` and returns the best plan. `onBetter` hears about improvements as they come.
-export function solve(fest, start, { ms = 2500, onBetter, ...options } = {}) {
+export const solve = (...a) => finish(solving(...a));
+export function* solving(fest, start, { ms = 2500, onBetter, ...options } = {}) {
   const s = createSearch(fest, start, options), t0 = now();
   const rounds = 3;
   for (let r = 0; r < rounds && !s.perfect(); r++) {
@@ -244,6 +252,7 @@ export function solve(fest, start, { ms = 2500, onBetter, ...options } = {}) {
       if (part >= 1 || s.perfect()) break;
       s.run(300, Math.max(0.08, (r ? 1.1 : 2.4) * (1 - part)));
       if (onBetter && s.best() !== last) { last = s.best(); onBetter(last, s.tried()); }
+      yield;
     }
   }
   const plan = s.best();
@@ -252,28 +261,28 @@ export function solve(fest, start, { ms = 2500, onBetter, ...options } = {}) {
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 // A venue is lost from `from` on day `day`. What already happened stays; the rest may move, but each move costs.
-export function loseVenue(fest, plan, { v, day, from }, { ms = 1500, moveCost = 2, seed = 5 } = {}) {
+export const loseVenue = (...a) => finish(losing(...a));
+export function* losing(fest, plan, { v, day, from }, { ms = 1500, moveCost = 2, seed = 5 } = {}) {
   const changed = { ...fest, days: fest.days.map((d) => ({ ...d })), venues: fest.venues.map((x, i) => (i === v ? { ...x, shut: [...(x.shut || []), { day, from }] } : x)) };
   const hit = [], start = plan.slice(), frozen = plan.map((p, e) => {
     if (!p) return false;
     if (p.v === v && p.d === day && p.t + fest.events[e].mins > from) { hit.push(e); start[e] = null; return false; }
     return p.d < day || (p.d === day && p.t < from);
   });
-  changed.events = fest.events.map((e, i) => (hit.includes(i) ? { ...e, lock: false } : e));
-  const past = (p) => p.d < day || (p.d === day && p.t < from);
+  changed.events = fest.events.map((e, i) => ({ ...e, lock: frozen[i] || (!!e.lock && !hit.includes(i)) }));
+  changed.from = { day, t: from };
   let out = null, late = 0;
   for (; late <= 240; late += 60) {
     if (late) changed.days[day].end = fest.days[day].end + late;
-    out = searchAfter(changed, start, { ms, keep: plan, moveCost, frozen, seed }, past);
+    out = yield* searchAfter(changed, start, { ms, keep: plan, moveCost, seed });
     if (!out.unplaced) break;
   }
   const moved = out.plan.map((p, e) => (p && plan[e] && p.d === plan[e].d && p.t === plan[e].t && p.v === plan[e].v ? -1 : e)).filter((e) => e >= 0);
   return { ...out, fest: changed, hit, moved, late: Math.min(late, 240) };
 }
-function searchAfter(fest, start, options, past) {
-  const ahead = { ...fest, past }; // no event can be put into the part of the day that is over
-  const s = createSearch(ahead, firstFit(ahead, all(fest), (_, __, p) => at(p), start), options), t0 = now();
-  while (now() - t0 < options.ms && !s.perfect()) s.run(300, Math.max(0.08, 2 * (1 - (now() - t0) / options.ms)));
+function* searchAfter(fest, start, options) {
+  const s = createSearch(fest, firstFit(fest, all(fest), (_, __, p) => at(p), start), options), t0 = now();
+  while (now() - t0 < options.ms && !s.perfect()) { s.run(300, Math.max(0.08, 2 * (1 - (now() - t0) / options.ms))); yield; }
   const plan = s.best();
   return { plan, people: countDoubleBooked(fest, plan), tried: s.tried(), unplaced: plan.filter((p) => !p).length };
 }
@@ -283,4 +292,31 @@ export function room(fest) {
   const need = fest.events.reduce((a, e) => a + e.mins, 0);
   const have = fest.days.reduce((a, d) => a + (d.end - d.start), 0) * fest.venues.length;
   return { need, have };
+}
+
+// Gives every event that has no place yet the best free one, and leaves the others where they are.
+export function fillGaps(fest, plan) {
+  const m = shared(fest), start = plan.map((p, e) => {
+    if (!p || !fest.days[p.d] || !fest.venues[p.v]) return null;
+    const rest = plan.slice(); rest[e] = null;
+    return fits({ ...fest, days: fest.days }, rest.map((q) => (q && fest.days[q.d] && fest.venues[q.v] ? q : null)), e, p) ? p : null;
+  });
+  // Two events that ended up on top of each other: the first one keeps the place.
+  start.forEach((p, e) => { if (p && !fits(fest, start.map((q, k) => (k < e ? q : null)), e, p)) start[e] = null; });
+  return firstFit(fest, all(fest), (now, e, p) => {
+    let c = 0; const trial = now.slice(); trial[e] = p;
+    now.forEach((q, k) => { if (q && m[e][k] && overlap(fest, trial, e, k)) c += m[e][k]; });
+    return c * 1e6 + at(p);
+  }, start);
+}
+
+// Things an organiser could change, each tried as a fest of its own.
+export function ideas(fest) {
+  const out = [{ easier: true, text: 'Open one more place that can take any event', fest: { ...fest, venues: [...fest.venues, { name: 'One more place' }], events: fest.events.map((e) => (e.where && e.where.length ? { ...e, where: [...e.where, fest.venues.length] } : e)) } }];
+  if (fest.days.every((d) => d.end + 60 <= 1440)) out.push({ easier: true, text: 'End each day one hour later', fest: { ...fest, days: fest.days.map((d) => ({ ...d, end: d.end + 60 })) } });
+  if (fest.days.every((d) => d.start >= 60)) out.push({ easier: true, text: 'Start each day one hour earlier', fest: { ...fest, days: fest.days.map((d) => ({ ...d, start: d.start - 60 })) } });
+  if (fest.events.some((e) => e.where && e.where.length)) out.push({ easier: true, text: 'Let every event use every place', fest: { ...fest, events: fest.events.map((e) => ({ ...e, where: [] })) } });
+  const trim = fest.events.some((e) => e.mins >= 120);
+  if (trim) out.push({ easier: true, text: 'Cut 30 minutes from every event of 2 hours or more', fest: { ...fest, events: fest.events.map((e) => (e.mins >= 120 ? { ...e, mins: e.mins - 30 } : e)) } });
+  return out;
 }

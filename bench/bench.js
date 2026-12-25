@@ -4,12 +4,12 @@ import { sampleFest } from '../src/sample.js';
 
 const RUNS = +process.argv[2] || 30, MS = +process.argv[3] || 2500;
 const median = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
-const names = ['next free place', 'types kept apart', 'spreadsheet of shared people', 'Two Places at Once'];
+const names = ['next free place', 'spread out by eye', 'spreadsheet of shared people', 'Two Places at Once'];
 const got = names.map(() => []), rain = { hand: [], search: [], moved: [], hit: [] };
 let wins = 0;
 for (let i = 0; i < RUNS; i++) {
   const f = sampleFest(100 + i * 37), sheet = P.draftBySheet(f), solved = P.solve(f, sheet, { ms: MS, seed: 3 + i });
-  const n = [P.draftInOrder(f), P.draftByType(f), sheet, solved.plan].map((p) => (p.every(Boolean) ? P.countDoubleBooked(f, p) : NaN));
+  const n = [P.draftInOrder(f), P.draftByEye(f), sheet, solved.plan].map((p) => (p.every(Boolean) ? P.countDoubleBooked(f, p) : NaN));
   n.forEach((x, k) => got[k].push(x));
   if (n[3] < Math.min(n[0], n[1], n[2])) wins++;
   // Then the open-air stage is lost at 1 pm on the first day.
@@ -17,7 +17,7 @@ for (let i = 0; i < RUNS; i++) {
   if (!after.hit.length) continue;
   const hand = solved.plan.slice(), g = after.fest;
   after.hit.forEach((e) => (hand[e] = null));
-  after.hit.forEach((e) => { for (const p of P.places({ ...g, past: (q) => q.d === 0 && q.t < 780 }, e)) if (P.fits(g, hand, e, p)) { hand[e] = p; break; } });
+  after.hit.forEach((e) => { for (const p of P.places(g, e)) if (P.fits(g, hand, e, p)) { hand[e] = p; break; } });
   if (!hand.every(Boolean)) continue;
   rain.hand.push(P.countDoubleBooked(g, hand)); rain.search.push(after.people); rain.moved.push(after.moved.length); rain.hit.push(after.hit.length);
 }

@@ -38,7 +38,7 @@ export function sampleFest(seed = 2027, count = 420) {
   }
   return {
     title: 'Sample fest',
-    days: [{ name: 'Friday', start: 540, end: 1080 }, { name: 'Saturday', start: 540, end: 1080 }],
+    days: [{ name: 'Friday', start: 540, end: 1200 }, { name: 'Saturday', start: 540, end: 1200 }],
     venues: VENUES.map((name) => ({ name })), events, people, gap: 10,
   };
 }
