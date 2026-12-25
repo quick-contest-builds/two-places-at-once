@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two Places at Once: install the app</title>
+<meta name="description" content="Turns a fest's sign-up sheet into a timetable that people can actually attend. Free, no account, works offline.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; manifest-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#171a3f">
+<meta property="og:title" content="Two Places at Once">
+<meta property="og:description" content="Turns a fest's sign-up sheet into a timetable that people can actually attend.">
+<meta property="og:image" content="https://quick-contest-builds.github.io/two-places-at-once/docs/social.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="landing.css">
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <div class="intro">
+      <p class="mark"><img src="icons/icon-192.png" alt="" width="52" height="52">Two Places at Once</p>
+      <h1>Your fest timetable, untangled.</h1>
+      <p class="lead">Add the sign-up sheet. The app finds a timetable where far fewer people have to be in two places at once, then helps you run the day.</p>
+      <button id="install">Install the app</button>
+      <p class="small" id="note">Free. No account. Works offline.</p>
+    </div>
+    <video class="loop" src="docs/untangle.mp4" width="1200" height="700" autoplay muted loop playsinline preload="auto" aria-label="The app untangling a sample fest: 144 of 420 people needed in two places at once goes down to 31"></video>
+  </div>
+  <nav class="wrap" aria-label="On this page"><a href="#how">How to install</a><a href="#use">How to use it</a><a href="#video">Video</a><a href="#features">Features</a><a href="#results">Results</a><a href="#code">Code</a></nav>
+</header>
+
+<main>
+  <section id="how" class="wrap" tabindex="-1">
+    <h2>How to install</h2>
+    <p class="sub">There is no app store involved. Your browser adds it, with its own icon.</p>
+    <div class="cards">
+      <article data-for="android"><h3>Android</h3><p class="with">In Chrome</p><ol>
+        <li>Press <b>Install the app</b> above and confirm.</li>
+        <li>No box appeared? Tap <b>More</b> (the three dots) next to the address bar.</li>
+        <li>Tap <b>Install and create shortcut</b>, then <b>Install</b>. In an older Chrome it is <b>Add to Home screen</b>, then <b>Install</b>.</li></ol></article>
+      <article data-for="iphone"><h3>iPhone</h3><p class="with">In Safari, on iOS 26</p><ol>
+        <li>Tap the <b>three dots</b> next to the address bar, then <b>Share</b>.</li>
+        <li>Scroll down and tap <b>Add to Home Screen</b>.</li>
+        <li>Leave <b>Open as Web App</b> on and tap <b>Add</b>.</li></ol></article>
+      <article data-for="laptop"><h3>Laptop</h3><p class="with">In Chrome, Edge or Safari</p><ol>
+        <li>In Chrome or Edge, press <b>Install the app</b> above and confirm.</li>
+        <li>No box in Chrome? Open the menu, then <b>Cast, save, and share</b>, then <b>Install page as app</b>.</li>
+        <li>No box in Edge? Open the menu, then <b>More tools</b>, <b>Apps</b>, <b>Install this site as an app</b>.</li>
+        <li>Safari on a Mac: press <b>Share</b>, then <b>Add to Dock</b>, then <b>Add</b>.</li></ol></article>
+    </div>
+  </section>
+
+  <section id="use" class="wrap">
+    <h2>How to use it</h2>
+    <p class="sub">The app opens with a made-up fest, so you can try every step before you bring your own.</p>
+    <ol class="steps">
+      <li><h3>Add your sign-up list</h3><p>Press <b>New fest</b>. Copy the answers from Google Sheets or Excel and paste them, or choose a CSV file.</p></li>
+      <li><h3>Say when and where</h3><p>Fill in your days and places, and how long each event takes.</p></li>
+      <li><h3>Untangle it</h3><p>Press <b>Untangle it</b>. The red arches are people needed in two places at once. Watch most of them go.</p></li>
+      <li><h3>Settle the rest</h3><p><b>Who still clashes</b> names everyone who is left, says who should go early or late, and writes the message to them.</p></li>
+      <li><h3>Send it out</h3><p><b>Send it out</b> gives you a message for the group, a spreadsheet and a printout. Under <b>Who still clashes</b>, anyone can be looked up for their own calendar file.</p></li>
+      <li><h3>Run the day</h3><p><b>Fest day</b> shows what is on now and next in every place, with the names to call and tick off.</p></li>
+    </ol>
+  </section>
+
+  <section id="video" class="wrap">
+    <h2>Watch the cartoon</h2>
+    <p class="sub">Two and a half minutes, easy to follow with the sound off. The 3D timetable in it is the app's own picture.</p>
+    <video controls playsinline preload="metadata" src="docs/demo.mp4" poster="docs/poster.webp" width="1280" height="720"></video>
+  </section>
+
+  <section id="features" class="wrap">
+    <h2>What it does</h2>
+    <div class="feature"><div><h3>It shows you the tangle</h3><p>Every thread is a person and every strip is a place. A red arch joins two events that one person signed up for and that run at the same time. Press an event, like Solo Dance here, and only its people light up.</p></div>
+      <img src="docs/focus.webp" width="1400" height="526" loading="lazy" alt="The 3D timetable with Solo Dance on Saturday lit up. Red arches join it to Short Film before it and Bug Hunt after it."></div>
+    <div class="feature"><div><h3>It has a plan for rain</h3><p>Say which place is gone and from when. In this sample the Open Air stage closes at 1 pm on Friday. Two events lose their place, two move, and the other 32 stay where they are.</p></div>
+      <img src="docs/rain.webp" width="1400" height="505" loading="lazy" alt="The sample timetable after Open Air closes on Friday at 1 pm. The rest of its strip is dark and empty."></div>
+    <div class="feature narrow"><div><h3>It fits your phone</h3><p>On a small screen it shows one day at a time, with time running down and names big enough to read.</p>
+      <h3>And it keeps to itself</h3><ul><li>Your fests are saved on your device, as many as you like.</li><li>It works with no signal.</li><li>There is no server, so the names on your sheet go nowhere.</li></ul></div>
+      <img src="docs/phone.webp" width="600" height="800" loading="lazy" alt="The phone view of Friday: five places across, 9 am at the top."></div>
+  </section>
+
+  <section id="results" class="wrap">
+    <h2>137 people double-booked by eye. 27 with this.</h2>
+    <p class="sub">The middle result over 30 made-up test fests, each with 420 people and 34 events. Fewer is better.</p>
+    <dl class="bars">
+      <div class="b203"><dt>Next free place, down the list</dt><dd><i></i>203</dd></div>
+      <div class="b137"><dt>Spread out by eye</dt><dd><i></i>137</dd></div>
+      <div class="b49"><dt>A careful spreadsheet of who shares what</dt><dd><i></i>49</dd></div>
+      <div class="b27 ours"><dt>Two Places at Once</dt><dd><i></i>27</dd></div>
+      <div class="b21 ours"><dt>With early and late turns</dt><dd><i></i>21</dd></div>
+    </dl>
+    <p class="sub">It had the lowest count in all 30. The by-hand rows are fixed rules that act like a careful organiser.</p>
+  </section>
+
+  <section id="code" class="wrap last">
+    <h2>The code is open to read</h2>
+    <p>Everything is on <a href="https://github.com/quick-contest-builds/two-places-at-once">GitHub</a>: how it works, how it was made, the tests, and one command that repeats the results above.</p>
+  </section>
+</main>
+<footer><div class="wrap"><p>Two Places at Once was made for Cosmo Hacks 2026. The sample fest and every name in it are made up.</p></div></footer>
+<script type="module" src="landing.js"></script>
+</body>
+</html>

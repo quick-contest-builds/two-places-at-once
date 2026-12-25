@@ -2,18 +2,18 @@
 
 **Turns a fest's sign-up sheet into a timetable that people can actually attend.**
 
-![The sample fest being untangled: 144 of 420 people needed in two places at once goes down to 29](docs/untangle.gif)
+![The sample fest being untangled: 144 of 420 people needed in two places at once goes down to 31](docs/untangle.gif)
 
-### [▶ Try it now](https://quick-contest-builds.github.io/two-places-at-once/) &nbsp;·&nbsp; [Watch the 2-minute demo](https://quick-contest-builds.github.io/two-places-at-once/docs/demo.mp4) &nbsp;·&nbsp; Cosmo Hacks 2026, College/University division
+### [▶ Run it in the browser](https://quick-contest-builds.github.io/two-places-at-once/app/) &nbsp;·&nbsp; [Install the app](https://quick-contest-builds.github.io/two-places-at-once/) &nbsp;·&nbsp; [Watch the cartoon](https://quick-contest-builds.github.io/two-places-at-once/docs/demo.mp4) &nbsp;·&nbsp; Cosmo Hacks 2026, College/University division
 
-## 137 people double-booked by eye. 28 with this.
+## 137 people double-booked by eye. 27 with this.
 
 | The same fest (420 people, 34 events), planned four ways | People double-booked |
 |---|---:|
 | Next free place, down the list | 203 |
 | Spread out by eye, similar events kept apart | 137 |
 | Careful spreadsheet of who shares what | 49 |
-| **Two Places at Once** | **28** |
+| **Two Places at Once** | **27** |
 | **... with early and late turns** | **21** |
 
 Middle result over 30 made-up test fests. It had the lowest count in **all 30**. The by-hand rows are fixed rules that act like a careful organiser. Run it yourself: `npm run bench` ([code](bench/bench.js)).
@@ -32,29 +32,31 @@ Every college fest and school sports day has the same week. The sign-up form clo
 - **Dares you to beat it.** Press or drag any event, and each free slot shows what the total would become. ([app.js](src/app.js))
 - **Gives early and late turns.** In events where people go one by one, going first in one and last in the other saves both. ([giveTurns](src/plan.js))
 - **Names who still loses out**, with a message ready to send them.
-- **Plans around rain.** Lose a stage at 1 pm and, in the test fests, a quick fix leaves 41 people double-booked. This leaves 30 and moves only 3 events.
+- **Plans around rain.** Lose a stage at 1 pm and, in the test fests, a quick fix leaves 42 people double-booked. This leaves 31 and moves only 3 events.
 - **Tells you what would help.** Another room, a longer day or shorter events, each tried as a full timetable.
+- **Runs the day.** The fest day screen shows what is on now and next in every place, with the names to call, who asked for an early or late turn, and a tick for each person who turns up. ([day.js](src/day.js))
+- **Is a real app.** It installs with its own icon on Android, iPhone and laptops, keeps as many fests as you like on the device, and works with no signal. ([sw.js](sw.js))
 - **Hands it out.** A group message, a spreadsheet, a printout, and a calendar file for each person.
 
-**Private by design.** No account and no server, and the page's own [security policy](index.html) blocks it from sending anything anywhere.
+**Private by design.** No account and no server, and the page's own [security policy](app/index.html) blocks it from sending anything anywhere.
 
 ## Against the five judging points
 
 | | What to look at |
 |---|---|
 | **Creativity** | A timetable you can see as cloth: the clash is a red arch, and a good plan lies flat. The live untangling uses the plans the search really passes through. [view.js](src/view.js) |
-| **Functionality** | Works from a pasted sheet to a finished timetable, on a laptop and on a phone, where it shows one day at a time with time running down. Every feature above is in the live page. [app.js](src/app.js) |
-| **Technical implementation** | Simulated annealing over plain number arrays in a web worker, about 830,000 timetables compared in seconds. 26 tests, including one that checks the search against **every possible timetable** on small fests. [plan.js](src/plan.js), [tests](test/plan.test.js) |
+| **Functionality** | Goes from a pasted sheet to a finished timetable to running the day, on a laptop or a phone, online or off. Every feature above is in the live app. [app.js](src/app.js) |
+| **Technical implementation** | Simulated annealing over plain number arrays in a web worker, about 830,000 timetables compared in seconds. 31 tests, including one that checks the search against **every possible timetable** on small fests. [plan.js](src/plan.js), [tests](test/plan.test.js) |
 | **Impact and theme fit** | One real group, the student committee, and one job it does every term. Measured in people who no longer have to give up something they signed up for. [bench.js](bench/bench.js) |
-| **Presentation** | This page, the [demo](docs/demo.mp4), and one command that repeats every number here: `npm run check` |
+| **Presentation** | This page, a [hand-drawn cartoon](docs/demo.mp4) that follows one double-booked student, an [installation page](https://quick-contest-builds.github.io/two-places-at-once/), and one command that repeats every number here: `npm run check` |
 
 ## Run it
 
 ```bash
 git clone https://github.com/quick-contest-builds/two-places-at-once
 cd two-places-at-once
-npm start        # then open http://localhost:8080
-npm run check    # the 26 tests, then the table above (about two minutes)
+npm start        # then open http://localhost:8080/app/
+npm run check    # the 31 tests, then the table above (about two minutes)
 ```
 
 Nothing to install and no build step. It needs Node 20 or newer for the tests, and Python 3 for `npm start`.
@@ -77,8 +79,8 @@ An idea that didn't earn its place was dropped: replanning when an event runs la
 
 ## How AI was used
 
-Built with Claude, an AI assistant. The student set the goal and the bar, rejected an earlier project because its job could be done by eye, tried this one and sent it back for more. Claude wrote the code, the tests and this text. The tool itself contains no AI: it is a search you can read in [one file](src/plan.js).
+Built with Claude, an AI assistant. The student set the goal and the bar, rejected an earlier project because its job could be done by eye, tried this one and sent it back for more. Claude wrote the code, the tests, the cartoon and this text. The tool itself contains no AI: it is a search you can read in [one file](src/plan.js).
 
 ## Credits
 
-[three.js](https://threejs.org) ([MIT](vendor/three.LICENSE.txt)), kept in `vendor/`. Anek Latin by Ek Type ([SIL Open Font License](fonts/OFL.txt)). The sample fest and every name in it are made up. Everything else was made during the Cosmo Hacks build window.
+[three.js](https://threejs.org) ([MIT](vendor/three.LICENSE.txt)), kept in `vendor/`. Anek Latin by Ek Type ([SIL Open Font License](fonts/OFL.txt)). The cartoon's lettering is Patrick Hand by Patrick Wagesreiter (same licence); its drawings, music and sounds were made for it. The sample fest and every name in it are made up. Everything else was made during the Cosmo Hacks build window.

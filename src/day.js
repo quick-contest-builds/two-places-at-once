@@ -38,10 +38,11 @@ export function callList(fest, plan, given, e) {
     const o = other(i);
     if (!o.length) return { who: i, kind: '', note: '' };
     if (!given.helped.includes(i)) return { who: i, kind: 'clash', note: `Also due at ${o.map(say).join(' and ')}` };
-    const x = helped.get(i), after = plan[o[0]].t >= plan[e].t;
+    const x = helped.get(i);
     // Either their turn here is the one that was set, or the turn in the other event makes room for this one.
     if (!x) return { who: i, kind: 'turn', note: `Has a set turn at ${say(o[0])}` };
-    return { who: i, kind: after ? 'early' : 'late', note: `${after ? 'Early' : 'Late'} turn, about ${clock(Math.round(x.from / 5) * 5)}. Also due at ${say(o[0])}` };
+    const early = x.nth <= x.of / 2;
+    return { who: i, kind: early ? 'early' : 'late', note: `${early ? 'Early' : 'Late'} turn, about ${clock(Math.round(x.from / 5) * 5)}. Also due at ${say(o[0])}` };
   };
   if (!fest.events[e].turns || !plan[e]) return who.map(row);
   const seats = new Array(who.length).fill(null), rest = [];
