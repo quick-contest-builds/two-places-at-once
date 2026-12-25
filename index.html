@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two Places at Once: fest timetables that people can actually attend</title>
+<meta name="description" content="Paste a fest or sports-day sign-up sheet and get the timetable with the fewest people needed in two places at once.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <p class="mark"><svg viewBox="0 0 32 20" aria-hidden="true"><path d="M4 17C4 -2 28 -2 28 17" fill="none" stroke="#ff4a3d" stroke-width="3" stroke-linecap="round"/><rect x="0" y="15" width="9" height="5" rx="1" fill="#f4a62a"/><rect x="23" y="15" width="9" height="5" rx="1" fill="#3dbfb0"/></svg><span>Two Places at Once</span></p>
+  <button id="own" class="quiet">Use my sign-up sheet</button>
+</header>
+
+<main>
+  <section class="hero" aria-label="The fest at a glance">
+    <div class="say">
+      <h1><b id="count" aria-live="polite">0</b> <span id="countline"></span></h1>
+      <p id="story"></p>
+      <div class="go">
+        <button id="solve" class="main">Untangle it</button>
+        <button id="back" class="quiet" hidden>Show the plan made by eye</button>
+      </div>
+      <p id="status" class="status" role="status"></p>
+    </div>
+    <div class="stage">
+      <canvas id="scene" role="img" aria-label="The timetable as a 3D cloth. Each person is a thread. A red arch joins two events that one person signed up for and that run at the same time."></canvas>
+      <div id="noscene" class="noscene" hidden>This browser can't draw the 3D picture. The timetable below works the same.</div>
+      <div class="stagebar">
+        <p id="caption"></p>
+        <div class="turn" role="group" aria-label="Move the picture">
+          <button id="left" aria-label="Turn left">↺</button><button id="right" aria-label="Turn right">↻</button><button id="nearer" aria-label="Closer">+</button><button id="further" aria-label="Further away">−</button><button id="home" class="word">Reset</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="work">
+    <div class="tabs" role="tablist" aria-label="Tools">
+      <button role="tab" id="tab-table" aria-controls="p-table" aria-selected="true">Timetable</button>
+      <button role="tab" id="tab-who" aria-controls="p-who" aria-selected="false" tabindex="-1">Who still clashes</button>
+      <button role="tab" id="tab-help" aria-controls="p-help" aria-selected="false" tabindex="-1">What would help</button>
+      <button role="tab" id="tab-lose" aria-controls="p-lose" aria-selected="false" tabindex="-1">Lost a place?</button>
+      <button role="tab" id="tab-send" aria-controls="p-send" aria-selected="false" tabindex="-1">Send it out</button>
+    </div>
+
+    <div id="p-table" role="tabpanel" aria-labelledby="tab-table">
+      <div class="row between">
+        <p id="tablehint" class="hint"></p>
+        <div class="row"><button id="undo" class="soft" disabled>Undo</button></div>
+      </div>
+      <div id="grid"></div>
+    </div>
+
+    <div id="p-who" role="tabpanel" aria-labelledby="tab-who" hidden>
+      <div class="cols">
+        <div><h2 id="whohead"></h2><div id="pairs"></div></div>
+        <div>
+          <h2>Look someone up</h2>
+          <label for="person">Name</label>
+          <input id="person" list="names" autocomplete="off" placeholder="Start typing a name">
+          <datalist id="names"></datalist>
+          <div id="oneday"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="p-help" role="tabpanel" aria-labelledby="tab-help" hidden>
+      <h2>If you could change one thing</h2>
+      <p class="hint">Each idea gets its own timetable, so you can see what it buys before you ask for another room.</p>
+      <button id="tryideas" class="dark">Try the ideas</button>
+      <div id="ideas"></div>
+    </div>
+
+    <div id="p-lose" role="tabpanel" aria-labelledby="tab-lose" hidden>
+      <h2>Rain, a power cut, a double booking</h2>
+      <p class="hint">Say which place is gone and from when. Everything before that stays as it was, and as few later events as possible move.</p>
+      <div class="row fields">
+        <div><label for="loseplace">Place</label><select id="loseplace"></select></div>
+        <div><label for="loseday">Day</label><select id="loseday"></select></div>
+        <div><label for="losetime">Gone from</label><select id="losetime"></select></div>
+        <button id="lose" class="dark">Plan around it</button>
+      </div>
+      <div id="lost"></div>
+    </div>
+
+    <div id="p-send" role="tabpanel" aria-labelledby="tab-send" hidden>
+      <div class="cols">
+        <div>
+          <h2>For the group</h2>
+          <textarea id="message" rows="12" readonly aria-label="Timetable as a message"></textarea>
+          <button id="copymessage" class="dark">Copy the message</button>
+        </div>
+        <div>
+          <h2>For the committee</h2>
+          <div class="stack">
+            <button id="csv" class="soft">Download as a spreadsheet</button>
+            <button id="print" class="soft">Print the timetable</button>
+            <button id="save" class="soft">Save this fest to a file</button>
+            <label class="soft file" for="open">Open a saved fest<input id="open" type="file" accept=".json,application/json"></label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="setup" id="setup" hidden aria-labelledby="setuphead">
+    <div class="row between"><h2 id="setuphead">Your own fest</h2><button id="closesetup" class="soft">Close</button></div>
+    <p class="hint">Names stay on this device. The page has no server and is not allowed to send anything anywhere.</p>
+
+    <h3>1. Sign-ups</h3>
+    <p>Open the answers in Google Sheets or Excel, select everything, copy, and paste here.</p>
+    <textarea id="paste" rows="6" spellcheck="false" aria-label="Sign-up sheet" placeholder="Name, Roll no, Events&#10;Asha, 101, &quot;Solo Dance, Debate&quot;&#10;Bala, 102, Quiz"></textarea>
+    <div class="row">
+      <label class="soft file" for="sheet">Choose a CSV file<input id="sheet" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain"></label>
+      <button id="example" class="soft">Fill in an example</button>
+    </div>
+    <div id="found" hidden>
+      <p id="foundline" class="good" role="status"></p>
+      <div class="row fields">
+        <div><label for="kind">The sheet has</label><select id="kind"><option value="list">one row per person, events in one cell</option><option value="rows">one row per sign-up</option><option value="grid">one column per event</option></select></div>
+        <div><label for="namecol">Names are in</label><select id="namecol"></select></div>
+        <div><label for="idcol">Same person if same</label><select id="idcol"></select></div>
+        <div id="eventcolbox"><label for="eventcol">Events are in</label><select id="eventcol"></select></div>
+      </div>
+    </div>
+
+    <h3>2. Days</h3>
+    <div id="days"></div><button id="addday" class="soft">Add a day</button>
+    <h3>3. Places</h3>
+    <div id="places"></div><button id="addplace" class="soft">Add a place</button>
+    <h3>4. Events</h3>
+    <p class="hint">Set how long each one takes, and tick places only where it can't happen just anywhere.</p>
+    <div class="row fields"><div><label for="allmins">Set every event to</label><select id="allmins"></select></div>
+      <div><label for="gap">Time to walk between places</label><select id="gap"><option value="0">none</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option></select></div></div>
+    <div id="events"></div>
+    <p id="setupwarn" class="warn" role="alert"></p>
+    <div class="row"><button id="make" class="dark">Make the timetable</button><button id="forget" class="soft" hidden>Forget this fest and go back to the sample</button></div>
+  </section>
+</main>
+
+<footer>
+  <p>The sample fest and every name in it are made up. Built for Cosmo Hacks 2026.</p>
+</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
