@@ -19,6 +19,10 @@ export function rng(seed = 1) {
   return () => (s = (s * 16807) % 2147483647) / 2147483647;
 }
 
+// e to the power x, for x up to 0, from multiplications alone. Math.exp may differ in its last digit from one browser to
+// the next, and one digit is enough to send the search down another path.
+const fade = (x) => { if (x < -30) return 0; let y = 1 + x / 1024; for (let i = 0; i < 10; i++) y *= y; return y; };
+
 const allowed = (e, v) => !e.where || !e.where.length || e.where.includes(v);
 
 // Can event e stand at place p, given everything else in the plan? `skip` is left out of the check.
@@ -242,7 +246,7 @@ export function createSearch(fest, start, { seed = 7, keep = null, moveCost = 0 
     }
     compared++;
     for (let x = 0; x < touched.length; x++) { const i = touched[x]; d += worth(pairs[i] + change[i]) - worth(pairs[i]); }
-    const yes = d <= 0 || R() < Math.exp(-d / T);
+    const yes = d <= 0 || R() < fade(-d / T);
     for (let x = 0; x < touched.length; x++) { const i = touched[x]; if (yes) pairs[i] += change[i]; change[i] = 0; }
     touched.length = 0;
     if (yes) { cost += d; if (cost < low - 1e-9) { low = cost; best = read(); } } else {
@@ -259,17 +263,17 @@ export function createSearch(fest, start, { seed = 7, keep = null, moveCost = 0 
 // Runs a job that yields now and then all the way to its end.
 export function finish(steps) { let s; do s = steps.next(); while (!s.done); return s.value; }
 
-// Makes `tries` attempts, or as many as fit into `ms`, and returns the best plan. Going by tries and not by the
-// clock means the same seed gives the same timetable on a quick laptop and a slow phone.
+// Makes `tries` attempts and returns the best plan. The clock plays no part in it, so the same fest gives the same
+// timetable on a quick laptop and a slow phone. `ms` is only a stop for a fest too big for the device.
 // `onBetter` hears about improvements as they come.
 export const solve = (...a) => finish(solving(...a));
-export function* solving(fest, start, { ms = 9000, tries = TRIES, onBetter, ...options } = {}) {
+export function* solving(fest, start, { ms = 30000, tries = TRIES, onBetter, ...options } = {}) {
   const s = createSearch(fest, start, options), t0 = now();
   let last = s.best();
   for (;;) {
-    const part = Math.max((now() - t0) / ms, s.tried() / tries);
-    if (part >= 1 || s.perfect()) break;
-    s.run(500, 1.2 * Math.pow(1 / 6, part)); // from "try anything" down to "only what helps"
+    const part = s.tried() / tries;
+    if (part >= 1 || s.perfect() || now() - t0 > ms) break;
+    s.run(500, 1.2 * fade(-1.8 * part)); // from "try anything" down to "only what helps"
     if (onBetter && s.best() !== last) { last = s.best(); onBetter(last, s.compared()); }
     yield;
   }
@@ -281,7 +285,7 @@ const now = () => (typeof performance !== 'undefined' ? performance.now() : Date
 // A place is lost from `from` on day `day`. What has already started stays where it is; the rest may move, but each
 // move costs, so the timetable people already have mostly survives.
 export const replan = (...a) => finish(replanning(...a));
-export function* replanning(fest, plan, loss, { ms = 6000, tries = 6e5, moveCost = 2, seed = 5 } = {}) {
+export function* replanning(fest, plan, loss, { ms = 20000, tries = 6e5, moveCost = 2, seed = 5 } = {}) {
   const { changed, hit, start } = without(fest, plan, loss), end = fest.days[loss.day].end;
   let out = null, late = 0;
   for (; late <= 240; late += 60) {
@@ -314,8 +318,8 @@ export function byHand(fest, plan, loss) {
 function* searchAfter(fest, start, options) {
   const s = createSearch(fest, firstFit(fest, all(fest), (_, __, p) => at(p), start), options), t0 = now();
   for (;;) {
-    const part = Math.max((now() - t0) / options.ms, s.tried() / options.tries);
-    if (part >= 1 || s.perfect()) break;
+    const part = s.tried() / options.tries;
+    if (part >= 1 || s.perfect() || now() - t0 > options.ms) break;
     s.run(500, Math.max(0.08, 2 * (1 - part))); yield;
   }
   const plan = s.best();

@@ -9,13 +9,13 @@ const got = names.map(() => []), rain = { hand: [], search: [], moved: [], hit: 
 const turns = [];
 let wins = 0;
 for (let i = 0; i < RUNS; i++) {
-  const f = sampleFest(100 + i * 37), sheet = P.draftBySheet(f), solved = P.solve(f, sheet, { ms: Infinity });
+  const f = sampleFest(100 + i * 37), sheet = P.draftBySheet(f), solved = P.solve(f, sheet);
   const n = [P.draftInOrder(f), P.draftByEye(f), sheet, solved.plan].map((p) => (p.every(Boolean) ? P.countDoubleBooked(f, p) : NaN));
   n.forEach((x, k) => got[k].push(x));
   if (n[3] < Math.min(n[0], n[1], n[2])) wins++;
   turns.push(P.giveTurns(f, solved.plan).left);
   // Then the open-air stage is lost at 1 pm on the first day.
-  const loss = { v: 1, day: 0, from: 780 }, after = P.replan(f, solved.plan, loss, { ms: Infinity }), hand = P.byHand(f, solved.plan, loss);
+  const loss = { v: 1, day: 0, from: 780 }, after = P.replan(f, solved.plan, loss), hand = P.byHand(f, solved.plan, loss);
   if (!after.hit.length || hand.unplaced) continue;
   rain.hand.push(hand.people); rain.search.push(after.people); rain.moved.push(after.moved.length); rain.hit.push(after.hit.length);
 }

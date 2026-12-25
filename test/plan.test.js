@@ -39,7 +39,7 @@ test('a place must be free, open, allowed and inside the day', () => {
 });
 
 test('finds the clash-free timetable when there is one', () => {
-  const f = small(), r = P.solve(f, P.draftInOrder(f), { ms: 500 });
+  const f = small(), r = P.solve(f, P.draftInOrder(f), { tries: 2e5 });
   assert.equal(r.people, 0);
   assert.ok(legal(f, r.plan));
 });
@@ -55,7 +55,7 @@ test('matches a full search of every timetable on small fests', () => {
       if (e === f.events.length) { low = Math.min(low, P.countDoubleBooked(f, plan)); return; }
       for (const p of spots) if (P.fits(f, plan, e, p)) { plan[e] = p; go(e + 1); plan[e] = null; }
     })(0);
-    assert.equal(P.solve(f, P.draftInOrder(f), { ms: 250, seed }).people <= low, true, 'seed ' + seed);
+    assert.equal(P.solve(f, P.draftInOrder(f), { tries: 2e5, seed }).people <= low, true, 'seed ' + seed);
   }
 });
 
@@ -68,7 +68,7 @@ test('the search respects rooms and locks, and beats every by-hand method on the
   const f = sampleFest(), start = P.draftByEye(f);
   assert.ok(legal(f, start));
   f.events[4].lock = true;
-  const r = P.solve(f, start, { ms: 1500 });
+  const r = P.solve(f, start, { tries: 2e5 });
   assert.ok(legal(f, r.plan));
   assert.deepEqual(r.plan[4], start[4]);
   for (const d of [start, P.draftInOrder(f), P.draftBySheet(f)]) assert.ok(r.people < P.countDoubleBooked(f, d));
@@ -82,7 +82,7 @@ test('hints tell the true count for every place', () => {
 
 test('losing a venue leaves the past alone and keeps out of the closed place', () => {
   const f = sampleFest(), plan = P.draftBySheet(f), from = 780;
-  const r = P.replan(f, plan, { v: 1, day: 0, from }, { ms: 500 });
+  const r = P.replan(f, plan, { v: 1, day: 0, from }, { tries: 2e5 });
   assert.equal(r.unplaced, 0);
   assert.ok(legal(r.fest, r.plan));
   plan.forEach((p, e) => {
@@ -95,7 +95,7 @@ test('losing a venue leaves the past alone and keeps out of the closed place', (
 
 test('says so when there is no room', () => {
   const f = small(); f.events.push(...Array.from({ length: 4 }, (_, i) => ({ name: 'More ' + i, mins: 60 })));
-  const r = P.solve(f, P.draftInOrder(f), { ms: 200 });
+  const r = P.solve(f, P.draftInOrder(f), { tries: 2e5 });
   assert.equal(r.unplaced, 2);
   assert.ok(P.room(f).need > P.room(f).have);
 });
@@ -111,7 +111,7 @@ test('gaps are filled without moving anything else, and a plan that no longer fi
 test('every idea is a fest the search can use', () => {
   const f = sampleFest(6, 120), plan = P.draftByEye(f);
   assert.ok(P.ideas(f).length >= 4);
-  for (const i of P.ideas(f)) assert.ok(legal(i.fest, P.solve(i.fest, P.fillGaps(i.fest, plan), { ms: 80 }).plan), i.text);
+  for (const i of P.ideas(f)) assert.ok(legal(i.fest, P.solve(i.fest, P.fillGaps(i.fest, plan), { tries: 2e5 }).plan), i.text);
 });
 
 test('early and late turns: everyone counted as helped can really do all their events', () => {
@@ -138,6 +138,11 @@ test('no turns are handed out unless an event is marked as running in turns', ()
 });
 
 test('the same fest gives the same timetable every time', () => {
-  const f = sampleFest(9, 150), go = () => P.solve(f, P.draftByEye(f), { tries: 1e5, ms: Infinity });
-  assert.deepEqual(go().plan, go().plan);
+  const f = sampleFest(9, 150), go = () => P.solve(f, P.draftByEye(f), { tries: 1e5 });
+  const first = go().plan;
+  assert.deepEqual(go().plan, first);
+  // A device that is ten times slower: the clock jumps, the answer must not.
+  const real = performance.now.bind(performance); let late = 0;
+  performance.now = () => real() + (late += 0.4);
+  try { assert.deepEqual(go().plan, first); } finally { delete performance.now; }
 });

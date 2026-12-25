@@ -16,7 +16,7 @@ export function* work({ type, fest, plan, loss, seed }, say) {
   if (type === 'help') {
     const now = P.countDoubleBooked(fest, plan), out = [];
     for (const idea of P.ideas(fest)) {
-      const r = yield* P.solving(idea.fest, P.fillGaps(idea.fest, idea.plan ? idea.plan(plan) : plan), { tries: 1e6, ms: 4000, seed });
+      const r = yield* P.solving(idea.fest, P.fillGaps(idea.fest, idea.plan ? idea.plan(plan) : plan), { tries: 1e6, seed });
       out.push({ text: idea.text, people: r.unplaced ? null : Math.min(r.people, idea.easier ? now : Infinity) });
       say({ help: out.slice() });
     }
