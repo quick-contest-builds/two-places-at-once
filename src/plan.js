@@ -163,11 +163,11 @@ const TRIES = 3e6;
 // The search. It keeps moving one event, or trading two, and keeps what lowers the cost. Early on it also
 // accepts some moves that make things worse, less and less often, so that it doesn't stop at the first dead end.
 //
-// cost = people double-booked + a little for each clashing pair + a lot for an event with no place
+// cost = people double-booked + a very little for each further clash + a lot for an event with no place
 //        + `moveCost` for every event that ends up away from `keep` (used when a plan changes on the day)
 export function createSearch(fest, start, { seed = 7, keep = null, moveCost = 0 } = {}) {
   const R = rng(seed), n = fest.events.length, I = (k) => Math.floor(R() * k), gap = fest.gap || 0;
-  const PAIR = 0.12, NOPLACE = 60, DAY = 10000, NONE = -1e9;
+  const PAIR = 0.012, NOPLACE = 60, DAY = 10000, NONE = -1e9;
   // The search only looks at plain numbers: when each event starts and ends (day * 10000 + minutes) and where.
   const S = new Int32Array(n), E = new Int32Array(n), V = new Int32Array(n), mins = fest.events.map((e) => e.mins);
   const put = (e, s, v) => { S[e] = s; E[e] = v < 0 ? NONE : s + mins[e]; V[e] = v; };
@@ -182,9 +182,18 @@ export function createSearch(fest, start, { seed = 7, keep = null, moveCost = 0 
   const lists = fest.people.map((p) => Int32Array.from(p.events)), byEvent = fest.events.map(() => []);
   fest.people.forEach((p, i) => p.events.forEach((e) => byEvent[e].push(i)));
 
-  const meet = (a, b) => { const g = V[a] === V[b] ? 0 : gap; return S[a] < E[b] + g && S[b] < E[a] + g ? 1 : 0; };
+  // 0 when two events don't meet, 10 when they do, 5 when they do but an early or late turn could save the day.
+  const turn = fest.events.map((e, i) => (e.turns && byEvent[i].length ? e.mins / byEvent[i].length : 0));
+  const meet = (a, b) => {
+    const g = V[a] === V[b] ? 0 : gap;
+    if (S[a] >= E[b] + g || S[b] >= E[a] + g) return 0;
+    const x = turn[a], y = turn[b];
+    if (x && (S[b] - g - S[a] >= x || E[a] - E[b] - g >= x)) return 5;
+    if (y && (S[a] - g - S[b] >= y || E[b] - E[a] - g >= y)) return 5;
+    return x && y && Math.max(E[b] - S[a], E[a] - S[b]) >= x + g + y ? 5 : 10;
+  };
   const countPairs = () => lists.map((l) => { let c = 0; for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) c += meet(l[i], l[j]); return c; });
-  const worth = (c) => (c ? 1 + PAIR * (c - 1) : 0);
+  const worth = (c) => (c ? 1 + PAIR * (c - 10) : 0);
   const own = (e) => (V[e] < 0 ? NOPLACE : 0) + (home && home[e] && (home[e][0] !== S[e] || home[e][1] !== V[e]) ? moveCost : 0);
   let pairs = countPairs();
   let cost = pairs.reduce((a, c) => a + worth(c), 0) + all(fest).reduce((a, e) => a + own(e), 0);
