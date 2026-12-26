@@ -2,8 +2,8 @@
 // for it, and all it does is put the request in simpler words. src/ask.js reads those, and src/plan.js makes the timetable.
 //
 // Two ways to one: the AI that some browsers carry themselves, or OpenRouter, after signing in there. The sign-in is the
-// one OpenRouter describes for apps without a server (OAuth with PKCE). The pass it gives this app is kept on this device,
-// can spend at most one US cent and ends by itself after 30 days.
+// one OpenRouter describes for apps without a server (OAuth with PKCE). The pass it gives this app is kept on this device
+// and used for OpenRouter's free models only.
 import { hideNames } from './ask.js';
 import { clock } from './write.js';
 
@@ -24,16 +24,26 @@ export async function signIn(keep, go = (to) => location.assign(to)) {
   const verifier = random(48), state = random(16), back = location.origin + location.pathname;
   const challenge = url64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
   if (!put(TRIP, { verifier, state, keep, at: Date.now() })) throw new Trouble('This browser has no room to remember the sign-in. Try outside a private window.');
-  go(`${SITE}/auth?${new URLSearchParams({ callback_url: `${back}?state=${state}`, code_challenge: challenge, code_challenge_method: 'S256', key_label: 'Two Places at Once', limit: '0.01', expiration: '30-days' })}`);
+  go(`${SITE}/auth?${new URLSearchParams({ callback_url: back, code_challenge: challenge, code_challenge_method: 'S256', state, key_label: 'Two Places at Once' })}`);
+}
+const NOSIGN = 'Not connected: OpenRouter was left without signing in. The box works without it. If OpenRouter refused, its page says why. Another network can help.';
+// Someone turned away by OpenRouter comes back by the Back button, with nothing in the address. Their words are given back and
+// they are told once. The trip itself is kept, since the sign-in may still be going on in another tab.
+export function dropped(trip = get(TRIP)) {
+  if (!trip || trip.told || connected() || Date.now() - trip.at > 36e5) return null;
+  put(TRIP, { ...trip, told: true });
+  return { keep: trip.keep ?? null, ok: false, why: NOSIGN };
 }
 // Back again. Says null when this visit has nothing to do with a sign-in.
 export async function signedIn(search = location.search) {
   const q = new URLSearchParams(search), code = q.get('code'), trip = get(TRIP);
-  if (!code && !(trip && q.get('state'))) return null;
+  if (!code && !(trip && (q.get('state') || q.get('error')))) return dropped(trip);
   put(TRIP, null);
   const out = { keep: trip?.keep ?? null, ok: false, why: '' };
-  if (!trip || q.get('state') !== trip.state || Date.now() - trip.at > 36e5) return { ...out, why: 'That sign-in was not started here, so it was left alone.' };
-  if (!code) return { ...out, why: 'You came back without signing in. The box works as before.' };
+  // OpenRouter gives `state` back after a yes and leaves it out after a no. A wrong one is someone else's sign-in. A code
+  // that comes with none is safe to try: it only opens with the verifier that never left this device.
+  if (!trip || (q.has('state') && q.get('state') !== trip.state) || Date.now() - trip.at > 36e5) return { ...out, why: 'That sign-in was not started here, so it was left alone.' };
+  if (!code) return { ...out, why: NOSIGN };
   try {
     const r = await reach('/api/v1/auth/keys', { code, code_verifier: trip.verifier, code_challenge_method: 'S256' });
     const x = r.ok ? await r.json() : null;

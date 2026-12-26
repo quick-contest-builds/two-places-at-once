@@ -169,10 +169,12 @@ export function createBox(app) {
   $('wish').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(); } };
   $('grant').onclick = go; $('connect').onclick = connect;
   $('why').onclick = () => { const open = $('whyai').hidden; $('whyai').hidden = !open; $('why').setAttribute('aria-expanded', open); };
-  AI.own().then((x) => { own = x; drawAI(); }); drawAI();
+  AI.own().then((x) => { own = x; if (x !== 'unavailable') drawAI(); }); drawAI();
+  // The Back button can bring this page back just as it was left.
+  window.addEventListener('pageshow', (e) => { const r = e.persisted && AI.dropped(); if (r) $('aistate').textContent = r.why; });
   return {
     draw() { drawAsked(); drawChips(); if (heard) listen(); },
     fresh() { clear(); $('answer').hidden = true; job++; },
-    back(r) { if (r.keep?.text) { $('wish').value = String(r.keep.text).slice(0, 600); listen(); } drawAI(); app.toast(r.ok ? 'AI is connected.' : r.why); },
+    back(r) { if (r.keep?.text) { $('wish').value = String(r.keep.text).slice(0, 600); listen(); } drawAI(); if (r.ok) app.toast('AI is connected.'); else $('aistate').textContent = r.why; },
   };
 }

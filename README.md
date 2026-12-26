@@ -60,7 +60,7 @@ Every college fest and school sports day has the same week. The sign-up form clo
 |---|---|
 | **Creativity** | A timetable you can see as cloth: the clash is a red arch, and a good plan lies flat. The live untangling uses the plans the search really passes through. [view.js](src/view.js) |
 | **Functionality** | Goes from a pasted sheet to a finished timetable, to last-minute changes typed in plain words, to running the day, on a laptop or a phone, online or off. Every feature above is in the live app. [app.js](src/app.js) |
-| **Technical implementation** | Simulated annealing over plain number arrays in a web worker, about 830,000 timetables compared in seconds. Typed requests are read by a small grammar that needs no internet. 59 tests, including one that checks the search against **every possible timetable** on small fests. [plan.js](src/plan.js), [ask.js](src/ask.js), [tests](test/plan.test.js) |
+| **Technical implementation** | Simulated annealing over plain number arrays in a web worker, about 830,000 timetables compared in seconds. Typed requests are read by a small grammar that needs no internet. 60 tests, including one that checks the search against **every possible timetable** on small fests. [plan.js](src/plan.js), [ask.js](src/ask.js), [tests](test/plan.test.js) |
 | **Impact and theme fit** | One real group, the student committee, and one job it does every term. Measured in people who no longer have to give up something they signed up for. [bench.js](bench/bench.js) |
 | **Presentation** | This page, a [demo film](docs/demo.mp4) that follows one double-booked student through a hand-drawn cartoon and then the app itself in seven steps, an [installation page](https://quick-contest-builds.github.io/two-places-at-once/), and one command that repeats every number here: `npm run check` |
 
@@ -70,7 +70,7 @@ Every college fest and school sports day has the same week. The sign-up form clo
 git clone https://github.com/quick-contest-builds/two-places-at-once
 cd two-places-at-once
 npm start        # then open http://localhost:8080/app/
-npm run check    # the 59 tests, then the table above (about two minutes)
+npm run check    # the 60 tests, then the table above (about two minutes)
 ```
 
 Nothing to install and no build step. It needs Node 20 or newer for the tests, and Python 3 for `npm start`.
@@ -90,6 +90,7 @@ An idea that didn't earn its place was dropped: replanning when an event runs la
 ## What's next
 
 - **A real fest.** So far it has been tested on made-up ones. The next step is a real committee's sheet, side by side with the timetable they published.
+- **Real phones.** The app has been checked live in a browser. Installing it and signing in to connect an AI have been checked in code and with stand-in answers, and a round on real devices comes next.
 - **More ways to say it.** It read about three in four of 190 test requests right the first time, and the misses taught it more. Every committee talks differently, so real requests will teach it the rest.
 - **More ways in.** It reads pasted cells and CSV files today. Excel files and a direct link to the form come next.
 
