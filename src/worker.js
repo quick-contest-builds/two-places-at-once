@@ -2,7 +2,7 @@
 import * as P from './plan.js';
 
 // It yields now and then, so that the page can also run it itself, a little at a time, where a browser has no workers.
-export function* work({ type, fest, plan, loss, seed }, say) {
+export function* work({ type, fest, plan, loss, seed, now, gentle }, say) {
   if (type === 'solve') {
     let last = 0;
     const start = P.fillGaps(fest, plan);
@@ -13,6 +13,10 @@ export function* work({ type, fest, plan, loss, seed }, say) {
     return r;
   }
   if (type === 'replan') return { ...(yield* P.replanning(fest, plan, loss, { seed })), hand: P.byHand(fest, plan, loss) };
+  if (type === 'grant') {
+    let last = 0;
+    return yield* P.granting(fest, plan, { now, gentle, seed, onBetter(best) { const t = performance.now(); if (t - last > 120) { last = t; say({ better: best, people: P.countDoubleBooked(fest, best) }); } } });
+  }
   if (type === 'help') {
     const now = P.countDoubleBooked(fest, plan), out = [];
     for (const idea of P.ideas(fest)) {

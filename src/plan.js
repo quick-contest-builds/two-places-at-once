@@ -6,6 +6,7 @@
 //   events: [{ name, mins, where?: [venue index], lock?: bool, type?: string }]
 //   people: [{ name, events: [event index] }]
 //   gap:    minutes people need to get from one event to the next
+//   wishes?: what the organiser asked for in words, as src/ask.js writes it down
 //   from?:  { day, t }                       the fest has already got this far, so nothing can be put earlier
 // }
 // plan = one entry per event: { d: day, t: start minute, v: venue }, or null when it has no place yet.
@@ -23,12 +24,27 @@ export function rng(seed = 1) {
 // the next, and one digit is enough to send the search down another path.
 const fade = (x) => { if (x < -30) return 0; let y = 1 + x / 1024; for (let i = 0; i < 10; i++) y *= y; return y; };
 
-const allowed = (e, v) => !e.where || !e.where.length || e.where.includes(v);
+// A place the organiser asked for by name counts, also where the event's own list of places leaves it out.
+const allowed = (fest, e, v) => {
+  const w = fest.wishes?.length && !fest.events[e].past ? fest.wishes.find((x) => x.kind === 'event' && x.places && x.e.includes(e)) : null, own = fest.events[e].where;
+  return w ? w.places.includes(v) : !own || !own.length || own.includes(v);
+};
+const inBox = (b, p, end) => (!b.days || b.days.includes(p.d)) && (!b.places || b.places.includes(p.v)) && (b.from === undefined || end > b.from) && (b.until === undefined || p.t < b.until) && (b.late === undefined || p.t > b.late);
+// Does event e at place p go against this wish? Wishes about how two events stand to each other are not decided here.
+export function breaks(fest, w, e, p) {
+  const day = fest.days[p.d], end = p.t + fest.events[e].mins;
+  if (w.kind === 'shut') return inBox(w, p, end);
+  if (w.kind === 'keep') { const s = w.spots.find((x) => x.e === e); return !!s && (s.d !== p.d || s.t !== p.t || s.v !== p.v); }
+  if (w.kind !== 'event' || !w.e.includes(e)) return false;
+  return !!((w.days && !w.days.includes(p.d)) || (w.places && !w.places.includes(p.v)) || (w.from !== undefined && p.t < w.from) || (w.until !== undefined && end > w.until) || (w.by !== undefined && p.t > w.by)
+    || (w.start !== undefined && p.t !== w.start) || (w.first && p.t !== day.start) || (w.last && end !== day.end) || (w.not && inBox(w.not, p, end)));
+}
+const welcome = (fest, e, p) => !fest.wishes?.length || !!fest.events[e].past || !fest.wishes.some((w) => breaks(fest, w, e, p));
 
 // Can event e stand at place p, given everything else in the plan? `skip` is left out of the check.
 export function fits(fest, plan, e, p, skip = -1) {
   const ev = fest.events[e], day = fest.days[p.d], end = p.t + ev.mins;
-  if (!day || p.t < day.start || end > day.end || !allowed(ev, p.v)) return false;
+  if (!day || p.t < day.start || end > day.end || !allowed(fest, e, p.v) || !welcome(fest, e, p)) return false;
   const shut = fest.venues[p.v].shut;
   if (shut) for (const s of shut) if (s.day === p.d && end > s.from) return false;
   for (let k = 0; k < plan.length; k++) {
@@ -76,14 +92,19 @@ export function clashes(fest, plan) {
 }
 
 export function* places(fest, e, step = stepOf(fest)) {
-  const ev = fest.events[e];
-  for (let d = 0; d < fest.days.length; d++)
-    for (let t = fest.days[d].start; t + ev.mins <= fest.days[d].end; t += step)
+  const ev = fest.events[e], mine = (fest.wishes || []).filter((w) => (w.kind === 'event' && w.e.includes(e)) || (w.kind === 'keep' && w.spots.some((s) => s.e === e)));
+  for (let d = 0; d < fest.days.length; d++) {
+    // A time that was asked for need not be on the grid of half hours.
+    const { start, end } = fest.days[d], extra = mine.flatMap((w) => (w.kind === 'keep' ? w.spots.filter((s) => s.e === e).map((s) => s.t) : [w.start, w.from, w.last ? end - ev.mins : undefined])).filter((t) => t !== undefined && t > start && t + ev.mins <= end && (t - start) % step), at = [];
+    for (let t = start; t + ev.mins <= end; t += step) at.push(t);
+    for (const t of extra.length ? [...new Set([...at, ...extra])].sort((a, b) => a - b) : at)
       for (let v = 0; v < fest.venues.length; v++) {
-        if (!allowed(ev, v)) continue;
+        if (!allowed(fest, e, v)) continue;
         const p = { d, t, v };
+        if (!welcome(fest, e, p)) continue;
         if (!fest.from || d > fest.from.day || (d === fest.from.day && t >= fest.from.t)) yield p;
       }
+  }
 }
 
 // What the count would be with event e at each place it fits. Used for the hints when moving by hand.
@@ -162,6 +183,27 @@ export function draftBySheet(fest) {
   });
 }
 
+// The pairs of events that some wish ties together, one entry for each pair.
+export function tiesOf(fest) {
+  const out = [];
+  for (const w of fest.wishes || []) if (w.kind === 'pair') for (const a of w.a) for (const b of w.b) if (a !== b && (w.a !== w.b && String(w.a) !== String(w.b) || a < b)) out.push({ how: w.how, a, b, wait: w.wait || 0, w });
+  return out;
+}
+function tied(x, s1, e1, v1, s2, e2, v2, gap, oneDay) {
+  if (x.how === 'order') return e1 + x.wait <= s2;
+  if (x.how === 'next') return oneDay && e1 <= s2 && s2 - e1 <= 30;
+  if (x.how === 'otherday') return !oneDay;
+  if (x.how === 'sameday') return oneDay;
+  if (x.how === 'together') return s1 === s2;
+  const g = Math.max(x.wait, v1 === v2 ? 0 : gap); return e1 + g <= s2 || e2 + g <= s1;
+}
+// Is this wish kept in this plan?
+export function kept(fest, plan, w) {
+  if (w.kind === 'mins') return w.e.every((e) => fest.events[e].mins === w.mins);
+  if (w.kind === 'pair') return tiesOf({ wishes: [w] }).every((x) => { const p = plan[x.a], q = plan[x.b]; return p && q && tied(x, p.d * 10000 + p.t, p.d * 10000 + p.t + fest.events[x.a].mins, p.v, q.d * 10000 + q.t, q.d * 10000 + q.t + fest.events[x.b].mins, q.v, fest.gap || 0, p.d === q.d); });
+  return plan.every((p, e) => (p ? fest.events[e].past || !breaks(fest, w, e, p) : !(w.e || []).includes(e)));
+}
+
 const TRIES = 3e6;
 
 // The search. It keeps moving one event, or trading two, and keeps what lowers the cost. Early on it also
@@ -196,11 +238,15 @@ export function createSearch(fest, start, { seed = 7, keep = null, moveCost = 0 
     if (y && (S[a] - g - S[b] >= y || E[b] - E[a] - g >= y)) return 5;
     return x && y && Math.max(E[b] - S[a], E[a] - S[b]) >= x + g + y ? 5 : 10;
   };
+  // Wishes about how events stand to each other can't be settled one event at a time, so breaking one costs a lot instead.
+  const ties = tiesOf(fest), WISH = 40, dayOf = (e) => Math.floor(S[e] / DAY);
+  const owed = () => { let c = 0; for (const x of ties) if (V[x.a] >= 0 && V[x.b] >= 0 && !tied(x, S[x.a], E[x.a], V[x.a], S[x.b], E[x.b], V[x.b], gap, dayOf(x.a) === dayOf(x.b))) c++; return c * WISH; };
+  let owe = ties.length ? owed() : 0;
   const countPairs = () => lists.map((l) => { let c = 0; for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) c += meet(l[i], l[j]); return c; });
   const worth = (c) => (c ? 1 + PAIR * (c - 10) : 0);
   const own = (e) => (V[e] < 0 ? NOPLACE : 0) + (home && home[e] && (home[e][0] !== S[e] || home[e][1] !== V[e]) ? moveCost : 0);
   let pairs = countPairs();
-  let cost = pairs.reduce((a, c) => a + worth(c), 0) + all(fest).reduce((a, e) => a + own(e), 0);
+  let cost = pairs.reduce((a, c) => a + worth(c), 0) + all(fest).reduce((a, e) => a + own(e), 0) + owe;
   let best = start.slice(), low = cost, tried = 0, compared = 0;
   const change = new Int32Array(lists.length), touched = [], before = new Int8Array(n), before2 = new Int8Array(n);
 
@@ -245,11 +291,12 @@ export function createSearch(fest, start, { seed = 7, keep = null, moveCost = 0 
       tally(e, before, -1); tally(k, before2, e);
     }
     compared++;
+    let due = owe; if (ties.length) { due = owed(); d += due - owe; }
     for (let x = 0; x < touched.length; x++) { const i = touched[x]; d += worth(pairs[i] + change[i]) - worth(pairs[i]); }
     const yes = d <= 0 || R() < fade(-d / T);
     for (let x = 0; x < touched.length; x++) { const i = touched[x]; if (yes) pairs[i] += change[i]; change[i] = 0; }
     touched.length = 0;
-    if (yes) { cost += d; if (cost < low - 1e-9) { low = cost; best = read(); } } else {
+    if (yes) { cost += d; owe = due; if (cost < low - 1e-9) { low = cost; best = read(); } } else {
       if (k >= 0) put(k, S[e], V[e]);
       put(e, s, v);
     }
@@ -286,16 +333,57 @@ const now = () => (typeof performance !== 'undefined' ? performance.now() : Date
 // move costs, so the timetable people already have mostly survives.
 export const replan = (...a) => finish(replanning(...a));
 export function* replanning(fest, plan, loss, { ms = 20000, tries = 6e5, moveCost = 2, seed = 5 } = {}) {
-  const { changed, hit, start } = without(fest, plan, loss), end = fest.days[loss.day].end;
+  const { changed, hit, start } = without(fest, plan, loss), end = fest.days[loss.day].end, broken = [];
+  for (const e of hit) while (changed.wishes?.length && !hasRoom(changed, e)) { const w = changed.wishes.find((x) => (x.kind === 'event' && x.e.includes(e)) || (x.kind === 'keep' && x.spots.some((s) => s.e === e))); if (!w) break; broken.push(w); changed.wishes = changed.wishes.filter((x) => x !== w); }
   let out = null, late = 0;
   for (; late <= 240; late += 60) {
     if (late) changed.days[loss.day].end = end + late;
     out = yield* searchAfter(changed, start, { ms, tries, keep: plan, moveCost, seed });
     if (!out.unplaced) break;
   }
-  return { ...out, fest: changed, hit, moved: movedFrom(plan, out.plan), late: Math.min(late, 240) };
+  return { ...out, fest: changed, broken, hit, moved: movedFrom(plan, out.plan), late: Math.min(late, 240) };
 }
 export const movedFrom = (a, b) => b.map((p, e) => (p && a[e] && p.d === a[e].d && p.t === a[e].t && p.v === a[e].v ? -1 : e)).filter((e) => e >= 0);
+
+// The organiser asked for something, so the timetable is planned again with it. `fest.wishes` already holds the wish.
+// `now` = { d, m } on the day itself: what has started stays. `gentle` = people already have this timetable, so each
+// event that moves costs something and as few as possible do.
+export function* granting(fest, plan, { now: when = null, gentle = false, seed = 7, ms = 20000, onBetter } = {}) {
+  const run = when ? { ...fest, from: { day: when.d, t: when.m }, events: fest.events.map((e, i) => { const p = plan[i], past = !!e.past || (!!p && (p.d < when.d || (p.d === when.d && p.t < when.m))); return { ...e, past, lock: !!e.lock || past }; }) } : fest;
+  const start = fillGaps(run, plan);
+  const r = yield* solving(run, start, { seed, ms, onBetter, keep: plan, moveCost: gentle ? 2 : 0.05, tries: gentle ? 1.2e6 : TRIES });
+  return { ...r, moved: movedFrom(plan, r.plan), unmet: (fest.wishes || []).map((w, i) => (kept(run, r.plan, w) ? -1 : i)).filter((i) => i >= 0), without: r.plan.map((p, e) => (p ? -1 : e)).filter((e) => e >= 0) };
+}
+export const grant = (...a) => finish(granting(...a));
+// Puts new wishes into the fest. A newer wish about an event replaces an older one it can't live with. When the wishes
+// still leave an event nowhere to go, `clash` says which event and which older wish is in the way, if one is.
+export function addWishes(fest, plan, fresh) {
+  let old = [...(fest.wishes || [])]; const dropped = [], freed = [], events = fest.events.slice();
+  const about = (w) => (w.kind === 'pair' ? [...new Set([...w.a, ...w.b])].sort((a, b) => a - b).join() : null);
+  for (const w of fresh) {
+    if (w.kind === 'mins') { w.e.forEach((e) => { events[e] = { ...events[e], mins: w.mins }; }); old = old.filter((o) => !(o.kind === 'mins' && String(o.e) === String(w.e) && (w.was = o.was, true))); }
+    if (w.kind === 'pair') old = old.filter((o) => { const same = o.kind === 'pair' && about(o) === about(w); if (same && JSON.stringify(o) !== JSON.stringify(w)) dropped.push(o); return !same; });
+  }
+  old = old.filter((o) => !fresh.some((w) => JSON.stringify(w) === JSON.stringify(o)));
+  const make = (list) => ({ ...fest, events, wishes: [...list, ...fresh] });
+  const without = (o, e) => (o.kind === 'keep' ? { ...o, spots: o.spots.filter((x) => x.e !== e) } : { ...o, e: o.e.filter((x) => x !== e) });
+  for (const e of [...new Set(fresh.flatMap((w) => (w.kind === 'event' ? w.e : w.kind === 'keep' ? w.spots.map((x) => x.e) : w.kind === 'shut' ? all(fest) : w.kind === 'mins' ? w.e : [])))]) {
+    if (events[e].past || hasRoom(make(old), e)) continue;
+    const mine = (o) => (o.kind === 'event' && o.e.includes(e)) || (o.kind === 'keep' && o.spots.some((x) => x.e === e));
+    const single = fresh.some((w) => mine(w));
+    if (single) for (const o of old.filter(mine)) { if (hasRoom(make(old), e)) break; const rest = without(o, e); dropped.push(o); old = old.flatMap((x) => (x !== o ? [x] : (rest.e || rest.spots).length ? [rest] : [])); }
+    if (!hasRoom(make(old), e)) return { clash: { e, w: old.find((o) => hasRoom(make(old.filter((x) => x !== o)), e)) || null } };
+  }
+  const next = make(old);
+  // An event that was pinned by hand moves after all when a new wish needs it to.
+  next.events = next.events.map((e, i) => { if (!e.lock || e.past || !plan[i] || !fresh.some((w) => breaks(next, w, i, plan[i]))) return e; freed.push(i); return { ...e, lock: false }; });
+  return { fest: next, dropped, freed };
+}
+export function dropWish(fest, w) {
+  return { ...fest, wishes: fest.wishes.filter((x) => x !== w), events: w.kind === 'mins' ? fest.events.map((e, i) => (w.e.includes(i) && w.was ? { ...e, mins: w.was } : e)) : fest.events };
+}
+// Where could event e go at all, if nothing else were in the way? None means that the wishes rule each other out.
+export const hasRoom = (fest, e) => { const none = fest.events.map(() => null); for (const p of places(fest, e)) if (fits(fest, none, e, p)) return true; return false; };
 
 // The fest without that place: which events are hit, and which are over or under way and so can't move.
 function without(fest, plan, { v, day, from }) {
@@ -335,13 +423,9 @@ export function room(fest) {
 
 // Gives every event that has no place yet the best free one, and leaves the others where they are.
 export function fillGaps(fest, plan) {
-  const m = shared(fest), start = plan.map((p, e) => {
-    if (!p || !fest.days[p.d] || !fest.venues[p.v]) return null;
-    const rest = plan.slice(); rest[e] = null;
-    return fits({ ...fest, days: fest.days }, rest.map((q) => (q && fest.days[q.d] && fest.venues[q.v] ? q : null)), e, p) ? p : null;
-  });
-  // Two events that ended up on top of each other: the first one keeps the place.
-  start.forEach((p, e) => { if (p && !fits(fest, start.map((q, k) => (k < e ? q : null)), e, p)) start[e] = null; });
+  // Two events that ended up on top of each other: one that has to stay keeps the place, and otherwise the first one.
+  const m = shared(fest), start = plan.map(() => null), first = all(fest).sort((a, b) => !!fest.events[b].lock - !!fest.events[a].lock || a - b);
+  for (const e of first) { const p = plan[e]; if (p && fest.days[p.d] && fest.venues[p.v] && fits(fest, start, e, p)) start[e] = p; }
   return firstFit(fest, all(fest), (now, e, p) => {
     let c = 0; const trial = now.slice(); trial[e] = p;
     now.forEach((q, k) => { if (q && m[e][k] && overlap(fest, trial, e, k)) c += m[e][k]; });
