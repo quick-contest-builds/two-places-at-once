@@ -6,7 +6,9 @@
 
 *One sample fest with 420 made-up people: **144** double-booked when it is planned by eye, **31** with the app.*
 
-### [▶ Run it in the browser](https://quick-contest-builds.github.io/two-places-at-once/app/) &nbsp;·&nbsp; [Install the app](https://quick-contest-builds.github.io/two-places-at-once/) &nbsp;·&nbsp; [Watch the demo](https://quick-contest-builds.github.io/two-places-at-once/docs/demo.mp4) &nbsp;·&nbsp; Cosmo Hacks 2026, College/University division
+### [▶ Open the app in your browser](https://quick-contest-builds.github.io/two-places-at-once/app/) &nbsp;·&nbsp; [Installation page](https://quick-contest-builds.github.io/two-places-at-once/) &nbsp;·&nbsp; [Watch the demo](https://quick-contest-builds.github.io/two-places-at-once/docs/demo.mp4) &nbsp;·&nbsp; Cosmo Hacks 2026, College/University division
+
+**The app is the project: timetable, Who still clashes, What would help, Lost a place, Send it out and Fest day.** The installation page only puts it on your phone or laptop. It is the same app in the browser and installed; installing adds its own icon and window, and it opens with no signal.
 
 ## Tested on 30 more fests: 137 double-booked by eye, 27 with this.
 
