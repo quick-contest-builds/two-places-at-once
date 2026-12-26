@@ -94,6 +94,7 @@ export async function simpler(text, fest) {
     if (r.status === 401 || r.status === 403) { disconnect(); throw new Trouble('The sign-in has ended. Press Connect AI to sign in again.'); }
     if (r.status === 429) throw new Trouble('The free limit is used up for now. The box still reads short requests by itself.');
     if (r.status === 402) throw new Trouble('OpenRouter says the account has no credit left, so it won’t answer. The box still reads short requests by itself.');
+    if (r.status === 404) throw new Trouble('OpenRouter has no free AI for this account’s privacy settings. The box still reads short requests by itself.');
     if (!r.ok) throw new Trouble('The AI is busy. Please try again in a minute.');
     answer = (await r.json().catch(() => null))?.choices?.[0]?.message?.content;
   } else throw new Trouble('No AI is connected.');

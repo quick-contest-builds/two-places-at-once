@@ -17,7 +17,9 @@ header { background: var(--night); color: #fff; padding: 26px 0 22px; }
 h1 { font-size: clamp(2.7rem, 5.4vw, 4.4rem); line-height: .96; font-weight: 800; font-stretch: 78%; margin: 22px 0 16px; text-wrap: balance; }
 .lead { font-size: 1.15rem; line-height: 1.45; color: var(--haze); max-width: 36ch; }
 #install { font: inherit; font-size: 1.25rem; font-weight: 700; color: var(--ink); background: var(--gold); border: 0; border-radius: 10px; min-height: 56px; padding: 12px 32px; margin: 24px 0 10px; cursor: pointer; }
-#install:hover { background: #ffbb4a; }
+.yours button { font: inherit; font-size: 1.1rem; font-weight: 700; color: var(--ink); background: var(--gold); border: 0; border-radius: 10px; min-height: 48px; width: 100%; margin-top: 16px; cursor: pointer; }
+[hidden] { display: none !important; }
+#install:hover, .yours button:hover { background: #ffbb4a; }
 .small { color: var(--haze); font-size: 1rem; min-height: 1.5em; max-width: 40ch; }
 .loop { display: block; width: 100%; border-radius: 8px; background: var(--night); }
 figure { margin: 0; }

@@ -10,18 +10,27 @@ const card = document.querySelector(`[data-for="${device}"]`);
 card.classList.add('yours');
 card.querySelector('h3').append(Object.assign(document.createElement('span'), { textContent: 'your device' }));
 
-let offer = null; // the browser's own install box, where it has one
-addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); offer = e; });
-addEventListener('appinstalled', () => { offer = null; $('note').textContent = 'Installed. Open it from its icon.'; });
+// The browser's own install box, where it has one. Chrome holds it back until someone has tapped the page and spent about
+// half a minute on it, so a quick press can come too early. Then the button says so, and speaks up once the box is there.
+let offer = null, early = false;
+const note = (t) => { $('note').textContent = t; };
+const again = Object.assign(document.createElement('button'), { textContent: 'Install the app', hidden: true });
+card.append(again);
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); offer = e;
+  if (early) { note('Ready now. Press Install the app.'); again.hidden = false; }
+});
+addEventListener('appinstalled', () => { offer = null; early = false; again.hidden = true; note('Installed. Open it from its icon.'); });
 
-$('install').onclick = async () => {
+$('install').onclick = again.onclick = async () => {
   if (offer) {
-    const o = offer; offer = null;
+    const o = offer; offer = null; early = false; again.hidden = true;
     o.prompt();
-    if ((await o.userChoice).outcome !== 'accepted') $('note').textContent = 'Not installed. The steps below work at any time.';
+    if ((await o.userChoice).outcome !== 'accepted') note('Not installed. The steps below work at any time.');
     return;
   }
-  $('note').textContent = 'Your browser adds it from its own menu. Here are the steps for your device.';
+  early = 'onbeforeinstallprompt' in window;
+  note(early ? 'Your browser needs about half a minute on this page before it offers its install box. A button will appear with the steps below. They also work right now.' : 'Your browser adds it from its own menu. Here are the steps for your device.');
   $('how').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   $('how').focus({ preventScroll: true });
 };

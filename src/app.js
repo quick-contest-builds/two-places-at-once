@@ -522,7 +522,7 @@ $('forget').onclick = () => { if (!confirm(`Delete ${fest.title} from this devic
 /* ---------- the 3D picture ---------- */
 function startView() {
   const canvas = $('scene');
-  try { view = createView(canvas, { still }); } catch { canvas.hidden = true; $('noscene').hidden = false; document.querySelector('.turn').hidden = true; return; }
+  try { view = createView(canvas, { still }); } catch (e) { canvas.hidden = true; $('noscene').hidden = false; $('noscene').title = String(e?.message || e); document.querySelector('.stagebar').hidden = true; return; }
   const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (w && h) view.resize(w, h, Math.min(devicePixelRatio || 1, 2)); drawDays(); };
   view.resize(canvas.clientWidth || 800, canvas.clientHeight || 500, Math.min(devicePixelRatio || 1, 2));
   new ResizeObserver(size).observe(canvas);
