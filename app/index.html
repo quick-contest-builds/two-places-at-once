@@ -24,15 +24,10 @@
 
 <main>
   <section class="ask" aria-label="Change something">
-    <label for="wish">Want something changed? Type it.</label>
-    <div class="askline"><input id="wish" type="text" maxlength="600" autocomplete="off" enterkeyhint="go" placeholder="Group Dance on Saturday, after lunch"><button id="grant" class="main">Plan it</button></div>
-    <p id="asnow" class="faint" hidden></p>
-    <div id="chips" class="chips"></div>
-    <div id="heard" class="heard" aria-live="polite" hidden></div>
-    <div id="answer" class="answer" tabindex="-1" role="status" hidden></div>
-    <details id="asked" class="asked" hidden><summary></summary><ul></ul></details>
-    <div class="ailine"><button id="connect" class="quiet small">Connect AI</button><span id="aistate"></span></div>
-    <details id="whyai" class="asked"><summary>Why sign in?</summary>
+    <div class="asktop"><label for="wish">Want something changed? Type it.</label>
+      <p class="ailine"><span id="aistate"></span><button id="connect" class="quiet small">Connect AI</button><button id="why" class="link" aria-expanded="false" aria-controls="whyai">Why sign in?</button></p></div>
+    <div class="askline"><input id="wish" type="text" maxlength="600" autocomplete="off" enterkeyhint="go" placeholder="For example: Group Dance on Saturday, after lunch"><button id="grant" class="main">Plan it</button></div>
+    <div id="whyai" class="answer" hidden>
       <p>You don't have to. The box reads short requests by itself, with no internet.</p>
       <p>An AI can read longer and messier ones. This app has no server of its own, so the AI comes from OpenRouter, a company that passes requests on to AI models. Signing in there lets this app ask them for you, with nothing to copy or set up.</p>
       <ul>
@@ -42,7 +37,12 @@
         <li><b>Keep it free of secrets.</b> The companies behind the free models may keep what they get and learn from it.</li>
         <li><b>The AI only puts your words more simply.</b> This app still makes the timetable, here on your device, and you see what it understood before anything moves.</li>
       </ul>
-    </details>
+    </div>
+    <p id="asnow" class="faint" hidden></p>
+    <div id="chips" class="chips"></div>
+    <div id="heard" class="heard" aria-live="polite" hidden></div>
+    <div id="answer" class="answer" tabindex="-1" role="status" hidden></div>
+    <details id="asked" class="asked" hidden><summary></summary><ul></ul></details>
   </section>
   <section id="dayscreen" class="dayscreen" hidden aria-label="Fest day">
     <div class="clockbar">
@@ -158,7 +158,7 @@
 
   <section class="setup" id="setup" hidden aria-labelledby="setuphead">
     <div class="row between"><h2 id="setuphead">Your own fest</h2><button id="closesetup" class="soft">Close</button></div>
-    <p class="hint">The sheet and its names stay on this device. There is no server that could collect them.</p>
+    <p class="hint">The sheet stays on this device, even if you connect an AI.</p>
 
     <label for="festname">Name of the fest</label><input id="festname" maxlength="60" autocomplete="off">
 

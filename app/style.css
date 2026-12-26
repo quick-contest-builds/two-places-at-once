@@ -65,13 +65,16 @@ button:disabled { opacity: .45; cursor: default; }
 
 .ask { background: var(--night); color: #fff; padding: 4px clamp(16px, 3vw, 40px) 16px; }
 .ask > * { max-width: 980px; }
-.ask > label { font-size: 1.15rem; font-weight: 700; font-stretch: 90%; margin-bottom: 6px; }
+.asktop { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 18px; margin-bottom: 4px; } .asktop label { font-size: 1.15rem; font-weight: 700; font-stretch: 90%; margin: 0; }
 .askline { display: flex; gap: 8px; } .askline input { flex: 1; min-width: 0; font-size: 1.1rem; min-height: 52px; background: #fff; color: var(--ink); border: 0; } .askline .main { flex: none; min-width: 116px; }
 .askline input::placeholder { color: #6b6d8c; opacity: 1; }
 .chips, .heard .row, .answer .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .chip { background: var(--strip); color: #fff; font-weight: 550; padding: 8px 14px; border-radius: 22px; text-align: left; } .chip:hover { background: var(--line); }
 .small { font-size: .98rem; padding: 8px 14px; text-align: left; }
 .faint { color: var(--haze); margin-top: 6px; }
+/* one row of examples: any that don't fit stay out of the way */
+.chips { max-height: 50px; overflow: hidden; }
+.chips:has(~ .answer:not([hidden])) { display: none; }
 .heard, .answer { margin-top: 10px; } .heard ul, .answer ul { margin: 0; padding-left: 20px; }
 .got li, .got1 { font-weight: 650; font-size: 1.08rem; } .got li::marker { color: #7fe0b0; content: "✓  "; }
 .huh { color: #ffd48a; margin-top: 6px; } .which p { font-weight: 650; }
@@ -79,8 +82,8 @@ button:disabled { opacity: .45; cursor: default; }
 .answer { background: var(--strip); border-radius: 10px; padding: 14px 18px; } .answer:focus { outline: none; }
 .answer details { margin-top: 8px; } .answer li { padding: 2px 0; }
 .ask summary { cursor: pointer; min-height: 32px; padding: 4px 0; font-weight: 600; } .asked { margin-top: 8px; }
-.asked ul { margin: 4px 0 8px; padding-left: 20px; } .asked li { padding: 3px 0; } #asked li button { margin-left: 10px; min-height: 32px; } #whyai p { margin-top: 6px; } #whyai > * { max-width: 74ch; }
-.ailine { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 14px; color: var(--haze); }
+.asked ul { margin: 4px 0 8px; padding-left: 20px; } .asked li { padding: 3px 0; } #asked li button { margin-left: 10px; min-height: 32px; } #whyai p + p, #whyai ul { margin-top: 6px; } #whyai > * { max-width: 76ch; } #whyai li { padding: 2px 0; }
+.ailine { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; color: var(--haze); font-size: .95rem; } .ailine button { min-height: 40px; }
 
 .hero { background: var(--night); color: #fff; display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 12px clamp(12px, 2vw, 32px); padding: 8px clamp(16px, 3vw, 40px) 22px; align-items: center; }
 .say h1 { font-weight: 650; font-size: 1.5rem; line-height: 1.2; font-stretch: 90%; }
@@ -199,6 +202,7 @@ footer { padding: 18px clamp(16px, 3vw, 40px) 30px; color: var(--soft); font-siz
   .evline .where { grid-column: 1 / -1; }
 }
 @media (max-width: 520px) {
+  .chips { flex-wrap: nowrap; overflow-x: auto; margin-right: -16px; padding: 2px 16px 6px 2px; } .chips button { flex: none; }
   .askline { flex-wrap: wrap; } .askline input { flex: 1 1 100%; } .askline .main { flex: 1; }
   .top { flex-direction: column; align-items: stretch; }
   .bar select { flex: 1; min-width: 0; max-width: none; } .modes { width: 100%; } .modes button { flex: 1; }

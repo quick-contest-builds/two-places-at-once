@@ -384,7 +384,7 @@ function read(toks, fest, plan, ctx, before) {
     // "for the rest of the day", "from now on"
     if (w === 'rest' && W(i + 1) === 'of' && (/^(day|afternoon|evening)$/.test(W(i + 3)) || toks[i + 2]?.k === 'day' || toks[i + 3]?.k === 'day' || toks[i + 3]?.k === 'part')) {
       const d = toks[i + 2]?.k === 'day' ? toks[i + 2] : toks[i + 3]?.k === 'day' ? toks[i + 3] : null;
-      if (ctx.now && (!d || d.list.includes(ctx.now.d))) { put('days', [ctx.now.d]); put('from', ctx.now.m); timesSeen++; } else if (d) put('days', d.list);
+      if (ctx.now && (!d || d.list.includes(ctx.now.d))) { put('days', [ctx.now.d]); put('from', ctx.now.m); timesSeen++; } else if (d) put('days', d.list); else bad = 'Which day? Say it like this: closed on Friday from 2.';
       i += toks[i + 2]?.k === 'day' ? 2 : 3; rel = ''; continue;
     }
     if (w === 'now' && ctx.now && box.from === undefined && (rel === 'from' || has.has('shuts') || i === toks.length - 1 && has.has('opens'))) { put('from', ctx.now.m); if (!box.days) put('days', [ctx.now.d]); timesSeen++; rel = ''; continue; }

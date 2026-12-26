@@ -17,16 +17,18 @@ export function createBox(app) {
   const canAsk = () => AI.connected() || own === 'available';
 
   /* ---------- while typing ---------- */
-  function listen() {
-    const { fest, plan } = app.on(), t = text(); heard = t ? understand($('wish').value, fest, plan, { now: app.now(), pick }) : null; drawHeard();
+  // While someone is still typing, only what it understood shows. Doubts and questions wait for a pause.
+  function listen(settled = true) {
+    const { fest, plan } = app.on(), t = text(); heard = t ? understand($('wish').value, fest, plan, { now: app.now(), pick }) : null; drawHeard(settled);
   }
-  function drawHeard() {
+  function drawHeard(settled = true) {
     const { fest } = app.on(), out = [];
     $('chips').hidden = !!text(); $('heard').hidden = !text();
     if (!heard) return $('heard').replaceChildren();
     if (heard.wishes.length) out.push(el('ul', { className: 'got' }, ...heard.wishes.map((w) => el('li', {}, inWords(fest, w)))));
     if (heard.gentle) out.push(line('With as few changes as possible.', 'got1'));
     if (heard.command) out.push(line(heard.command === 'undo' ? 'Take back the last change.' : 'Look for a better timetable.', 'got1'));
+    if (!settled) return $('heard').replaceChildren(...out);
     heard.asks.forEach((a) => out.push(question(a)));
     heard.trouble.filter((x) => x && !(heard.asks.length && heard.asks.some((a) => a.key === 'pl:rain'))).forEach((x) => out.push(line(x, 'huh')));
     const odd = [...new Set(heard.unused.filter((w) => (/\d/.test(w) || w.length > 2) && !heard.trouble.some((x) => x.includes(`“${w}”`))))];
@@ -34,7 +36,7 @@ export function createBox(app) {
     else if (odd.length && !heard.command) out.push(line(`I don’t know ${odd.length > 1 ? 'the words' : 'the word'} ${and(odd.slice(0, 6).map((w) => `“${w}”`))}, so I left ${odd.length > 1 ? 'them' : 'it'} out.`, 'huh'));
     if (heard.needSpot !== null && !heard.asks.length) out.push(spots(heard.needSpot));
     const unclear = heard.lost || heard.trouble.length || odd.length;
-    if (unclear && !viaAI && text().split(/\s+/).length > 3) out.push(el('div', { className: 'row' }, canAsk() ? button(reading ? 'Reading…' : 'Let the AI read it', readWithAI, 'quiet small') : AI.canSignIn() || own === 'downloadable' ? line('Long or messy? Connect AI below and it can read this for you.', 'faint') : ''));
+    if (unclear && !viaAI && text().split(/\s+/).length > 3) out.push(el('div', { className: 'row' }, canAsk() ? button(reading ? 'Reading…' : 'Let the AI read it', readWithAI, 'quiet small') : AI.canSignIn() || own === 'downloadable' ? line('Long or messy? Connect AI and it can read this for you.', 'faint') : ''));
     $('heard').replaceChildren(...out);
   }
   function question(a) {
@@ -80,7 +82,7 @@ export function createBox(app) {
     const next = { ...a.fest, wishes: a.fest.wishes.filter((w) => w.kind !== 'mins' || w.was !== w.mins) };
     clear(); app.commit(next, r.plan, r.moved); report({ was, old, wishes, fest: next, plan: r.plan, dropped: a.dropped, freed: a.freed, begun: about.filter(begun) });
   }
-  const say = (kids) => { $('answer').hidden = false; $('answer').replaceChildren(...kids, close()); $('answer').focus({ preventScroll: true }); };
+  const say = (kids) => { $('answer').hidden = false; $('answer').replaceChildren(...kids); ([...$('answer').children].reverse().find(k => k.className === 'row') || $('answer')).append(close()); $('answer').focus({ preventScroll: true }); };
   const close = () => { const b = button('Close', () => { $('answer').hidden = true; $('wish').focus(); }, 'quiet small'); return b; };
   function blocked(fest, { e, w }, wishes, gentle) {
     const name = fest.events[e].name;
@@ -147,10 +149,10 @@ export function createBox(app) {
   }
   function drawAI() {
     const b = $('connect'), on = AI.connected(); b.hidden = false; b.disabled = false;
-    if (own === 'available') { b.hidden = true; $('aistate').textContent = 'This browser has its own AI for long or messy requests. Nothing leaves this device.'; }
-    else if (own === 'downloadable' && !on) { b.textContent = 'Set up this browser’s AI'; $('aistate').textContent = 'For long or messy requests. It’s one big download, and after that nothing leaves this device.'; }
-    else { b.textContent = on ? 'Disconnect' : 'Connect AI'; $('aistate').textContent = on ? 'AI is connected for long or messy requests.' : 'Optional, for long or messy requests.'; }
-    $('whyai').hidden = own === 'available';
+    if (own === 'available') { b.hidden = true; $('aistate').textContent = 'This browser has its own AI, so nothing leaves this device.'; }
+    else if (own === 'downloadable' && !on) { b.textContent = 'Set up this browser’s AI'; $('aistate').textContent = 'Optional, one big download:'; }
+    else { b.textContent = on ? 'Disconnect' : 'Connect AI'; $('aistate').textContent = on ? 'AI is connected.' : 'Optional, for messy requests:'; }
+    $('why').hidden = own === 'available'; if (own === 'available') $('whyai').hidden = true;
   }
   async function connect() {
     if (AI.connected()) { AI.disconnect(); drawAI(); drawHeard(); return app.toast('Disconnected. The box works as before.'); }
@@ -163,9 +165,10 @@ export function createBox(app) {
     try { await AI.signIn({ text: $('wish').value, ...app.pack() }); } catch (e) { app.toast(e instanceof AI.Trouble ? e.message : 'The sign-in could not start.'); }
   }
 
-  $('wish').oninput = () => { pick = {}; viaAI = false; clearTimeout(listen.t); listen.t = setTimeout(listen, 140); };
+  $('wish').oninput = () => { pick = {}; viaAI = false; clearTimeout(listen.t); listen.t = setTimeout(() => { listen(false); listen.t = setTimeout(listen, 700); }, 140); };
   $('wish').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(); } };
   $('grant').onclick = go; $('connect').onclick = connect;
+  $('why').onclick = () => { const open = $('whyai').hidden; $('whyai').hidden = !open; $('why').setAttribute('aria-expanded', open); };
   AI.own().then((x) => { own = x; drawAI(); }); drawAI();
   return {
     draw() { drawAsked(); drawChips(); if (heard) listen(); },
