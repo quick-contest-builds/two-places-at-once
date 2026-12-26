@@ -1,7 +1,7 @@
 // Keeps the app's own files on the device, so it opens with no signal. Files come from its own address
 // only. The one other address it lets through is OpenRouter, for people who connect an AI, and the pages' security policy
 // blocks the rest as well.
-const VERSION = 'v3';
+const VERSION = 'v4';
 const FILES = [
   './', 'landing.css', 'landing.js', 'app/', 'app/style.css', 'manifest.webmanifest',
   'src/app.js', 'src/plan.js', 'src/day.js', 'src/read.js', 'src/write.js', 'src/sample.js', 'src/shelf.js', 'src/view.js', 'src/worker.js', 'src/ask.js', 'src/box.js', 'src/ai.js',

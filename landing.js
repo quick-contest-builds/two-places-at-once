@@ -15,22 +15,23 @@ card.querySelector('h3').append(Object.assign(document.createElement('span'), { 
 let offer = null, early = false;
 const note = (t) => { $('note').textContent = t; };
 const again = Object.assign(document.createElement('button'), { textContent: 'Install the app', hidden: true });
-card.append(again);
+const wait = Object.assign(document.createElement('p'), { textContent: 'Chrome and Edge offer their own install box after about half a minute on this page. When it is ready, a button appears here.', className: 'wait', hidden: true });
+card.append(wait, again);
 addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault(); offer = e;
-  if (early) { note('Ready now. Press Install the app.'); again.hidden = false; }
+  if (early) { note('Ready now. Press Install the app.'); wait.hidden = true; again.hidden = false; }
 });
-addEventListener('appinstalled', () => { offer = null; early = false; again.hidden = true; note('Installed. Open it from its icon.'); });
+addEventListener('appinstalled', () => { offer = null; early = false; wait.hidden = again.hidden = true; note('Installed. Open it from its icon.'); });
 
 $('install').onclick = again.onclick = async () => {
   if (offer) {
-    const o = offer; offer = null; early = false; again.hidden = true;
+    const o = offer; offer = null; early = false; wait.hidden = again.hidden = true;
     o.prompt();
     if ((await o.userChoice).outcome !== 'accepted') note('Not installed. The steps below work at any time.');
     return;
   }
-  early = 'onbeforeinstallprompt' in window;
-  note(early ? 'Your browser needs about half a minute on this page before it offers its install box. A button will appear with the steps below. They also work right now.' : 'Your browser adds it from its own menu. Here are the steps for your device.');
+  early = 'onbeforeinstallprompt' in window; wait.hidden = !early;
+  note(early ? 'Your browser’s install box isn’t ready yet. The steps below work right now.' : 'Your browser adds it from its own menu. Here are the steps for your device.');
   $('how').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   $('how').focus({ preventScroll: true });
 };
