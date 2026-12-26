@@ -120,7 +120,24 @@ export function checkFest(x) {
     fest.here = {};
     for (const [e, who] of Object.entries(x.here)) if (fest.events[e] && Array.isArray(who)) fest.here[+e] = [...new Set(who.map((w) => int(w, 0, Math.max(0, fest.people.length - 1))))];
   }
+  const wishes = Array.isArray(x.wishes) ? x.wishes.slice(0, 60).map((w) => checkWish(w, fest)).filter(Boolean) : [];
+  if (wishes.length) fest.wishes = wishes;
   const plan = Array.isArray(x.plan) && x.plan.length === fest.events.length
     ? x.plan.map((p) => (p ? { d: int(p.d, 0, fest.days.length - 1), t: int(p.t, 0, 1680), v: int(p.v, 0, fest.venues.length - 1) } : null)) : null;
   return { fest, plan };
+}
+
+// A wish from a saved file, or null when it doesn't fit this fest.
+function checkWish(w, fest) {
+  const list = (l, n) => (Array.isArray(l) && l.length && l.every((i) => Number.isInteger(i) && i >= 0 && i < n) ? [...new Set(l)] : null), time = (t) => Number.isInteger(t) && t >= 0 && t <= 1680;
+  const n = fest.events.length, box = (b) => { const o = {}; for (const [k, m] of [['days', fest.days.length], ['places', fest.venues.length]]) if (b[k] !== undefined) { if (!(o[k] = list(b[k], m))) return null; } for (const k of ['from', 'until', 'start', 'by', 'late']) if (b[k] !== undefined) { if (!time(b[k])) return null; o[k] = b[k]; } for (const k of ['first', 'last']) if (b[k]) o[k] = true; return o; };
+  if (!w || typeof w !== 'object') return null;
+  const b = box(w), who = w.who && list(w.who, fest.people.length), e = w.e && list(w.e, n);
+  if (!b) return null;
+  if (w.kind === 'event') { const not = w.not && box(w.not); if (!e || (w.not && !not)) return null; const only = w.only && list(w.only, n); return { kind: 'event', e, ...b, ...(not ? { not } : {}), ...(who ? { who } : {}), ...(only ? { only } : {}), ...(w.all ? { all: true } : {}) }; }
+  if (w.kind === 'shut') return { kind: 'shut', ...b, ...(typeof w.name === 'string' ? { name: w.name.replace(/[^a-z ]/gi, '').slice(0, 20) } : {}) };
+  if (w.kind === 'keep') { const spots = (Array.isArray(w.spots) ? w.spots : []).filter((s) => s && Number.isInteger(s.e) && fest.events[s.e] && fest.days[s.d] && fest.venues[s.v] && time(s.t)).map(({ e: i, d, t, v }) => ({ e: i, d, t, v })); return spots.length ? { kind: 'keep', spots, ...b } : null; }
+  if (w.kind === 'mins') return e && Number.isInteger(w.mins) && w.mins >= 15 && w.mins <= 720 ? { kind: 'mins', e, mins: w.mins, ...(Number.isInteger(w.was) && w.was >= 15 && w.was <= 720 ? { was: w.was } : {}) } : null;
+  if (w.kind === 'pair') { const p = list(w.a, n), q = list(w.b, n); return p && q && ['order', 'next', 'apart', 'otherday', 'sameday', 'together'].includes(w.how) ? { kind: 'pair', how: w.how, a: p, b: q, ...(Number.isInteger(w.wait) && w.wait > 0 && w.wait <= 1440 ? { wait: w.wait } : {}), ...(who ? { who } : {}) } : null; }
+  return null;
 }

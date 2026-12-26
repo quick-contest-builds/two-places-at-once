@@ -5,6 +5,9 @@ import { clock, span, inOrder, toCSV, toMessage, dayOf, clashMessage, toCalendar
 import { createView, DYES } from './view.js';
 import * as Shelf from './shelf.js';
 import { moment, rooms, callList } from './day.js';
+import { createBox } from './box.js';
+import { signedIn } from './ai.js';
+import { inWords } from './ask.js';
 
 const $ = (id) => document.getElementById(id);
 // Every name on the page comes from someone's sheet, so text only ever goes in as text, never as HTML.
@@ -13,7 +16,7 @@ const some = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? on
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let shelfId = null; // which of the saved fests is open, or null for the sample
 
-let fest, plan, eyePlan, history = [], picked = -1, marked = new Set(), busy = false, view = null, lost = null, solvedAt = null, given = null, pressed = 0;
+let fest, plan, eyePlan, history = [], picked = -1, marked = new Set(), busy = false, view = null, lost = null, solvedAt = null, given = null, pressed = 0, box = null;
 
 /* ---------- the search runs in a worker, or on the page if the browser won't start one ---------- */
 let worker = null, jobs = new Map(), nextJob = 1;
@@ -42,7 +45,7 @@ function run(job, onStep = () => {}) {
 }
 function setBusy(on, words = '') {
   busy = on;
-  for (const id of ['solve', 'back', 'tryideas', 'lose', 'make', 'undo']) $(id).disabled = on || (id === 'undo' && !history.length);
+  for (const id of ['solve', 'back', 'tryideas', 'lose', 'make', 'undo', 'grant']) $(id).disabled = on || (id === 'undo' && !history.length);
   if (words) $('status').textContent = words;
 }
 
@@ -56,11 +59,32 @@ function open(next, nextPlan, { own = false, id = null } = {}) {
   $('ideas').replaceChildren(); $('lost').replaceChildren(); $('oneday').replaceChildren(); $('person').value = '';
   $('names').replaceChildren(...fest.people.slice(0, 2000).map((p) => el('option', { value: p.name })));
   $('status').textContent = fest.sample ? 'This is the sample fest, and everyone in it is made up. Press the button, or bring your own sign-up sheet.' : '';
-  fillLose(); draw(); drawShelf(); if (!$('dayscreen').hidden) drawDay();
+  fillLose(); box?.fresh(); draw(); drawShelf(); if (!$('dayscreen').hidden) drawDay();
 }
 const people = () => P.countDoubleBooked(fest, plan);
 const places = () => plan.filter((p) => !p).length;
-function change(next, { animate = true, seconds = 1.2 } = {}) { history.push(plan); if (history.length > 60) history.shift(); plan = next; view?.setPlan(plan, { animate, seconds }); draw(); keep(); }
+function change(next, { animate = true, seconds = 1.2 } = {}) { history.push({ plan, fest }); if (history.length > 60) history.shift(); plan = next; view?.setPlan(plan, { animate, seconds }); draw(); keep(); }
+// The picture has to be woven again only when an event takes longer or shorter than before.
+function use(next) { const longer = next.events.some((e, i) => e.mins !== fest.events[i].mins); fest = next; if (longer) { view?.setFest(fest); view?.setPlan(plan); } }
+// A wish changes the fest and the plan together, and Undo has to take both back.
+function commit(nextFest, nextPlan, moved = []) {
+  const before = { plan, fest }; lost = null; marked = new Set(moved); picked = -1; focusOff();
+  use({ ...nextFest, here: fest.here, date: fest.date }); change(nextPlan, { seconds: 1.6 }); history[history.length - 1] = before;
+  $('status').textContent = ''; if (!$('dayscreen').hidden) drawDay();
+}
+function undo() {
+  if (!history.length || busy) return;
+  const h = history.pop(), away = h.fest !== fest; plan = h.plan; if (away) use({ ...h.fest, here: fest.here, date: fest.date });
+  marked = new Set(); view?.setPlan(plan, { animate: true, seconds: 0.9 }); $('status').textContent = 'Taken back.'; draw(); keep(); if (!$('dayscreen').hidden) drawDay();
+}
+// The moment to plan from. It counts while the fest is running, and on the fest day screen also when another time is looked at.
+function nowOf() {
+  const live = fest.date ? moment(fest, new Date()) : null, open = !$('dayscreen').hidden;
+  if (open && look) return { ...look };
+  if (live) return live.state === 'on' || live.state === 'morning' && live.d > 0 || live.state === 'evening' ? { d: live.d, m: live.m } : null;
+  return open ? dayStart() : null;
+}
+const dayStart = () => ({ d: 0, m: Math.min(fest.days[0].end - 30, fest.days[0].start + 150) });
 
 function draw() {
   given = P.giveTurns(fest, plan);
@@ -68,6 +92,7 @@ function draw() {
   if (!$('p-who').hidden) drawWho();
   if (!$('p-send').hidden) $('message').value = toMessage(fest, plan);
   $('undo').disabled = busy || !history.length;
+  box?.draw();
 }
 function headline(n) {
   $('count').textContent = n.toLocaleString();
@@ -122,6 +147,7 @@ async function solve() {
 /* ---------- timetable ---------- */
 const hue = (e) => { const types = [...new Set(fest.events.map((x) => x.type).filter(Boolean))], ev = fest.events[e]; return DYES[(ev.type ? types.indexOf(ev.type) : e) % DYES.length]; };
 let moving = null;
+const about = (e) => { const l = (fest.wishes || []).filter((w) => (w.kind === 'event' || w.kind === 'mins' ? w.e.includes(e) && !w.all : w.kind === 'pair' ? w.a.includes(e) || w.b.includes(e) : w.kind === 'keep' && w.spots.some((s) => s.e === e))); return l.length ? ` You asked: ${l.map((w) => inWords(fest, w)).join('; ')}.` : ''; };
 function drawGrid() {
   const perEvent = fest.events.map(() => new Set());
   P.clashes(fest, plan).forEach((c) => c.people.forEach((w) => { perEvent[c.a].add(w); perEvent[c.b].add(w); }));
@@ -145,6 +171,10 @@ function drawGrid() {
     fest.venues.forEach((venue, v) => {
       const lane = el('div', { className: 'lane' }); lane.style.setProperty('--hours', hours);
       (venue.shut || []).filter((s) => s.day === d && s.from < day.end).forEach((s) => { const x = el('div', { className: 'shut' }, 'gone'); x.style.left = pct(d, Math.max(0, s.from - day.start)); x.style.right = '0'; lane.append(x); });
+      (fest.wishes || []).filter((w) => w.kind === 'shut' && (!w.days || w.days.includes(d)) && (!w.places || w.places.includes(v))).forEach((w) => {
+        const a = Math.max(day.start, w.from ?? 0), z = Math.min(day.end, w.until ?? 1680); if (z <= a) return;
+        const x = el('div', { className: 'shut asked' }, w.name || 'closed'); x.style.left = pct(d, a - day.start); x.style.width = pct(d, z - a); lane.append(x);
+      });
       plan.forEach((p, e) => { if (!p || p.d !== d || p.v !== v) return; const b = button(e); b.style.left = pct(d, p.t - day.start); b.style.width = `calc(${pct(d, fest.events[e].mins)} - 2px)`; lane.append(b); });
       spots.filter((s) => s.d === d && s.v === v && !(plan[picked] && plan[picked].d === d && plan[picked].v === v && plan[picked].t === s.t)).forEach((s) => {
         const b = el('button', { className: 'spot' + (s.n < now ? ' better' : s.n > now ? ' worse' : ''), type: 'button' }, String(s.n));
@@ -162,7 +192,7 @@ function drawGrid() {
     const ev = fest.events[picked];
     const lock = el('button', { className: 'soft', type: 'button' }, ev.lock ? 'Let it move' : 'Keep it here'); lock.id = 'lock'; lock.disabled = !plan[picked] || busy || !!ev.past;
     const off = el('button', { className: 'soft', type: 'button' }, 'Done'); off.id = 'unpick';
-    out.unshift(el('div', { className: 'picked' }, el('span', {}, el('strong', {}, ev.name), `: ${some(fest.people.filter((p) => p.events.includes(picked)).length, 'person', 'people')} signed up.` + (spots.length ? ' Each number is what the total becomes if it starts there.' : ' It fits nowhere else right now.')), lock, off));
+    out.unshift(el('div', { className: 'picked' }, el('span', {}, el('strong', {}, ev.name), `: ${some(fest.people.filter((p) => p.events.includes(picked)).length, 'person', 'people')} signed up.` + (spots.length ? ' Each number is what the total becomes if it starts there.' : ' It fits nowhere else right now.') + about(picked)), lock, off));
   }
   grid.replaceChildren(...out);
   [...grid.querySelectorAll('.scroll')].forEach((s, i) => (s.scrollLeft = keepScroll[i] || 0));
@@ -294,7 +324,7 @@ async function losePlace() {
   const undo = el('button', { className: 'soft', type: 'button' }, 'Take it back'); undo.id = 'takeback';
   undo.onclick = () => { fest = oldFest; plan = old; history = []; marked = new Set(); lost = null; view?.setFest(fest); view?.setPlan(plan); $('lost').replaceChildren(); $('status').textContent = 'Taken back.'; draw(); keep(); };
   $('lost').replaceChildren(
-    el('p', {}, el('strong', {}, `${some(r.hit.length, 'event')} lost ${r.hit.length === 1 ? 'its' : 'their'} place, ${r.moved.length} ${r.moved.length === 1 ? 'moves' : 'move'}, ${fest.events.length - r.moved.length} stay put.`), ` In two places at once: ${was} before, ${r.people} now.` + (!r.hand.unplaced && r.hand.people > r.people ? ` Putting them in the next free gap would have made it ${r.hand.people}.` : '') + (r.late ? ` ${fest.days[loss.day].name} has to run ${r.late / 60} ${r.late === 60 ? 'hour' : 'hours'} later.` : '') + (r.unplaced ? ` ${some(r.unplaced, 'event')} can't be fitted in.` : '')),
+    el('p', {}, el('strong', {}, `${some(r.hit.length, 'event')} lost ${r.hit.length === 1 ? 'its' : 'their'} place, ${r.moved.length} ${r.moved.length === 1 ? 'moves' : 'move'}, ${fest.events.length - r.moved.length} stay put.`), ` In two places at once: ${was} before, ${r.people} now.` + (!r.hand.unplaced && r.hand.people > r.people ? ` Putting them in the next free gap would have made it ${r.hand.people}.` : '') + (r.late ? ` ${fest.days[loss.day].name} has to run ${r.late / 60} ${r.late === 60 ? 'hour' : 'hours'} later.` : '') + (r.broken?.length ? ` To do this I let go of: ${r.broken.map((w) => inWords(oldFest, w)).join('; ')}.` : '') + (r.unplaced ? ` ${some(r.unplaced, 'event')} can't be fitted in.` : '')),
     el('ul', {}, ...r.moved.map((e) => el('li', {}, `${fest.events[e].name}: ${say(e, old[e])} → ${r.plan[e] ? say(e, r.plan[e]) : 'no place'}`))), undo);
   $('status').textContent = `${name} is gone from ${clock(loss.from)} on ${fest.days[loss.day].name}.`;
   solvedAt = null; history = []; draw();
@@ -338,14 +368,14 @@ function openSetup(fresh) {
     form = fresh
       ? { title: '', date: '', gap: 10, days: [{ name: 'Day 1', start: 540, end: 1020 }], venues: [{ name: 'Main hall' }, { name: 'Ground' }, { name: 'Room 1' }], events: [], people: [] }
       : copyOf({ ...fest, from: undefined, venues: fest.venues.map((v) => ({ name: v.name })), events: fest.events.map((e) => ({ ...e, lock: false, past: false })) });
-    form.was = JSON.stringify(form.events.map((e) => e.name)) + form.people.length;
+    form.was = JSON.stringify(form.events.map((e) => e.name)) + form.people.length; form.shape = shape(form);
     rows = null; $('paste').value = ''; $('found').hidden = true; $('setupwarn').textContent = '';
   }
   $('setup').hidden = false; $('forget').hidden = fresh; $('setuphead').textContent = fresh ? 'A new fest' : 'Change this fest';
   $('festname').value = form.title; $('setupdate').value = form.date || ''; drawForm();
   $('setup').scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); $('setuphead').tabIndex = -1; $('setuphead').focus({ preventScroll: true });
 }
-const copyOf = (x) => JSON.parse(JSON.stringify(x));
+const copyOf = (x) => JSON.parse(JSON.stringify(x)), shape = (f) => JSON.stringify([f.days, f.venues.map((v) => v.name), f.events.map((e) => [e.name, e.mins]), f.people.length]);
 function drawForm() {
   const input = (value, label, on) => { const i = el('input', { value, type: 'text' }); i.setAttribute('aria-label', label); i.onchange = () => on(i); return i; };
   const remove = (label, on, off) => { const b = el('button', { className: 'soft', type: 'button' }, 'Remove'); b.setAttribute('aria-label', label); b.onclick = on; b.disabled = off; return b; };
@@ -397,9 +427,10 @@ function make() {
   const long = form.events.find((e) => form.days.every((d) => e.mins > d.end - d.start)); if (long) return warn(`${long.name} is longer than any of your days.`);
   let next; try { next = checkFest({ ...form, plan: null }).fest; } catch (e) { return warn(e.message); }
   if (JSON.stringify(form.events.map((e) => e.name)) + form.people.length !== form.was) delete next.here;
+  const gone = next.wishes?.length && shape(form) !== form.shape; if (gone) delete next.wishes; // they were about other days, places or events
   open(next, null, { own: true, id: editing }); keep(); drawShelf(); navigator.storage?.persist?.(); $('setup').hidden = true; showTab('table');
   scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
-  $('status').textContent = 'This is your fest, spread out by eye. Now untangle it.';
+  $('status').textContent = `This is your fest, spread out by eye. Now untangle it.${gone ? ' What you had typed was about the old version, so type it again.' : ''}`;
 }
 
 /* ---------- fest day ---------- */
@@ -409,12 +440,13 @@ function showMode(mode) {
   $('dayscreen').hidden = !day; $('planscreen').hidden = day;
   $('mode-day').setAttribute('aria-pressed', day); $('mode-plan').setAttribute('aria-pressed', !day);
   if (day) drawDay();
+  box?.draw();
 }
 const spell = (d) => d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 function drawDay() {
   const live = fest.date ? moment(fest, new Date()) : null, running = !live || look || live.state === 'on' || live.state === 'morning';
   // Before the fest and between its days, nothing is on yet and everything is still to come.
-  const at = look || (live && { d: live.d, m: live.state === 'before' || live.state === 'evening' ? live.m - 1 : live.m }) || { d: 0, m: Math.min(fest.days[0].end - 30, fest.days[0].start + 150) }, day = fest.days[at.d];
+  const at = look || (live && { d: live.d, m: live.state === 'before' || live.state === 'evening' ? live.m - 1 : live.m }) || dayStart(), day = fest.days[at.d];
   $('firstdate').value = fest.date || ''; $('backtonow').hidden = !look || !live;
   $('lookday').replaceChildren(...fest.days.map((d, i) => el('option', { value: i, selected: i === at.d }, d.name)));
   const times = []; for (let t = day.start - 30; t <= day.end; t += 15) times.push(t);
@@ -468,7 +500,7 @@ function showTab(name, focus) {
 TABS.forEach((t, i) => { $('tab-' + t).onclick = () => showTab(t); $('tab-' + t).onkeydown = (e) => { const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (k) showTab(TABS[(i + k + TABS.length) % TABS.length], true); }; });
 $('solve').onclick = solve;
 $('back').onclick = () => { if (busy) return; marked = new Set(); solvedAt = null; picked = -1; focusOff(); change(P.fillGaps(fest, eyePlan), { seconds: 1.8 }); $('status').textContent = 'The plan made by eye. Undo brings the other one back.'; };
-$('undo').onclick = () => { if (!history.length || busy) return; plan = history.pop(); marked = new Set(); view?.setPlan(plan, { animate: true, seconds: 0.9 }); $('status').textContent = 'Taken back.'; draw(); keep(); };
+$('undo').onclick = undo;
 $('person').oninput = lookUp; $('tryideas').onclick = tryIdeas; $('lose').onclick = losePlace; $('loseday').onchange = fillTimes;
 $('copymessage').onclick = () => copyText(toMessage(fest, plan));
 $('csv').onclick = () => download(fileName() + '-timetable.csv', '\uFEFF' + toCSV(fest, plan), 'text/csv');
@@ -512,8 +544,12 @@ function startView() {
   // The names on the cloth are drawn into a picture, so the typeface has to be here first.
   try { await Promise.race([document.fonts.load('650 40px "Anek Latin"'), new Promise((r) => setTimeout(r, 2500))]); } catch { /* the fallback typeface will do */ }
   startView(); focusOff();
-  openSaved(Shelf.last() || 'sample');
+  box = createBox({ $, el, some, run, setBusy, undo, solve, toast, copyText, commit, now: nowOf, busy: () => busy, on: () => ({ fest, plan }), solved: () => !samePlan(plan, eyePlan),
+    pack: () => (fest.sample ? { sample: { ...fest, plan } } : { id: shelfId }) });
+  const trip = await signedIn(); if (trip) window.history.replaceState(null, '', location.pathname);
+  if (trip?.keep?.sample) { try { const x = checkFest(trip.keep.sample); open(x.fest, x.plan); } catch { openSaved('sample'); } } else openSaved(trip?.keep?.id || Shelf.last() || 'sample');
   // On the day itself, or from the icon's own shortcut, go straight to the fest day screen.
   if (location.hash === '#day' || (fest.date && moment(fest, new Date()).state === 'on')) showMode('day');
+  if (trip) box.back(trip);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => { /* works without it, only not offline */ });
 })();

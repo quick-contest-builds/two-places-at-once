@@ -347,11 +347,11 @@ export const movedFrom = (a, b) => b.map((p, e) => (p && a[e] && p.d === a[e].d 
 
 // The organiser asked for something, so the timetable is planned again with it. `fest.wishes` already holds the wish.
 // `now` = { d, m } on the day itself: what has started stays. `gentle` = people already have this timetable, so each
-// event that moves costs something and as few as possible do.
+// event that moves costs something and few do. A number says how many people a move has to save to be worth it.
 export function* granting(fest, plan, { now: when = null, gentle = false, seed = 7, ms = 20000, onBetter } = {}) {
   const run = when ? { ...fest, from: { day: when.d, t: when.m }, events: fest.events.map((e, i) => { const p = plan[i], past = !!e.past || (!!p && (p.d < when.d || (p.d === when.d && p.t < when.m))); return { ...e, past, lock: !!e.lock || past }; }) } : fest;
   const start = fillGaps(run, plan);
-  const r = yield* solving(run, start, { seed, ms, onBetter, keep: plan, moveCost: gentle ? 2 : 0.05, tries: gentle ? 1.2e6 : TRIES });
+  const r = yield* solving(run, start, { seed, ms, onBetter, keep: plan, moveCost: gentle === true ? 2 : gentle || 0.05, tries: gentle ? 1.2e6 : TRIES });
   return { ...r, moved: movedFrom(plan, r.plan), unmet: (fest.wishes || []).map((w, i) => (kept(run, r.plan, w) ? -1 : i)).filter((i) => i >= 0), without: r.plan.map((p, e) => (p ? -1 : e)).filter((e) => e >= 0) };
 }
 export const grant = (...a) => finish(granting(...a));
