@@ -95,7 +95,7 @@ An idea that didn't earn its place was dropped: replanning when an event runs la
 
 ## How AI was used
 
-Built with Claude, an AI assistant. The student set the goal and the bar, rejected an earlier project because its job could be done by eye, tried this one and sent it back for more. Claude wrote the code, the tests, the cartoon and this text. The planning has no AI in it: it is a search you can read in [one file](src/plan.js). The box reads requests without AI too, and can pass a messy one to an AI model through OpenRouter if the user signs in.
+The student directed this project and worked out the idea with Claude, an AI assistant. The box where you type a change was the student's idea, and the student asked for the simple sign-in and the installation page. Claude wrote the code and tests, and made the demo film and the first draft of this text. The planning has no AI in it: it is a search you can read in [one file](src/plan.js). The box reads requests without AI too, and can pass a messy one to an AI model through OpenRouter if the user signs in.
 
 ## Credits
 
