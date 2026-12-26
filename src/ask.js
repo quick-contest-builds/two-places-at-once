@@ -21,10 +21,10 @@ const KEEP = set('keep leave fix lock pin freeze stay stays hold retain fixed lo
 const MOVE = set('move shift change put place set push pull bring take reschedule schedule arrange touch disturb transfer postpone delay prepone advance plan give have get host run conduct do slot moved');
 const LATER = set('later late delay delayed delaying postpone postponed back behind push');
 const EARLIER = set('earlier prepone preponed forward ahead advance sooner');
-const SHUTS = set('closed closes close gone flooded unavailable unusable occupied busy broken booked shut wet lost blocked locked raining rain rains down empty clear needed reserved meeting exam exams class classes cleaning maintenance repair repairs power taken');
+const SHUTS = set('closed closes close shuts gone flooded unavailable unusable occupied busy broken booked shut wet lost blocked locked raining rain rains down empty clear needed reserved meeting exam exams class classes cleaning maintenance repair repairs power taken');
 const OPENS = set('free available open opens opened usable ready');
-const CLASH = set('clash clashes clashing overlap overlaps overlapping collide coincide conflict conflicts conflicting');
-const SAME = set('simultaneously parallel together');
+const CLASH = set('clash clashes clashing overlap overlaps overlapping collide coincide conflict conflicts conflicting choose');
+const SAME = set('simultaneously parallel together opposite alongside');
 const ALL = set('all every both each any everything anything whatever whole');
 const THINGS = set('events event competitions competition items item shows contests contest ones programs programmes program programme rounds activities games performances match matches');
 const PLACEWORD = set('place room venue hall stage location ground');
@@ -37,8 +37,8 @@ const IT = set('it them they those these that this');
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 const WEEK = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 // Words that carry nothing the planner needs, so they are passed over without a mention.
-const FILL = set(`a an the of and or i we you he she us me my our your their his her please kindly pls plz can could would will shall should must may might want wants wanted need needs like wish to be been being is are was were has have had do does did let lets make sure ensure try so then also just only really very too as well with than there here from am pm oclock hey hi hello ok okay thanks thank actually maybe possible if when where which who what it s time times slot slots part somewhere some sometime day days hour hours minutes happen happens happening held take takes takes taking put scheduled planned long lasts last lasting least most more less much still now again up out off use used using judge judges chief guest guests crew team teams people everyone everybody students plays played alone ask attend able manage people's audience they're its it's im i'm better best good nice right straight immediately directly soon between same different another other else rather instead towards toward new current next show timetable plan schedule start starting morning afternoon evening night noon lunch today tomorrow first second third number say said says asked told tell see think feel guys sir madam everything order running happens going get go u ur r n min mins hr hrs thing fest sort resolve whole somebody it'd both want wants play playing without half prefer preferably find way principal hod dean because hv thx pa da bro sis mam hey dear`);
-const VOCAB = new Set([...NOT, ...BEFORE, ...AFTER, ...TO, ...KEEP, ...MOVE, ...LATER, ...EARLIER, ...SHUTS, ...OPENS, ...SAME, ...CLASH, ...ALL, ...THINGS, ...ARRIVE, ...LEAVE, ...STARTS, ...ENDS, ...IT, ...FILL, ...BREAKS, 'apart', 'together', 'separate', 'swap', 'longer', 'shorter', 'extend']);
+const FILL = set(`a an the of and or i we you he she us me my our your their his her please kindly pls plz can could would will shall should must may might want wants wanted need needs like wish to be been being is are was were has have had do does did let lets make sure ensure try so then also just only really very too as well with than there here from am pm oclock hey hi hello ok okay thanks thank actually maybe possible if when where which who what it s time times slot slots part somewhere some sometime day days hour hours minutes happen happens happening held take takes takes taking put scheduled planned long lasts last lasting least most more less much still now again up out off use used using judge judges chief guest guests crew team teams people everyone everybody students plays played alone ask home grand college campus department mic sound attend able manage people's audience they're its it's im i'm better best good nice right straight immediately directly soon between same different another other else rather instead towards toward new current next show timetable plan schedule start starting morning afternoon evening night noon lunch today tomorrow first second third number say said says asked told tell see think feel guys sir madam everything order running happens going get go u ur r n min mins hr hrs thing fest sort resolve whole whenever whenever somebody it'd both want wants play playing without half prefer preferably find way principal hod dean because hv thx pa da bro sis mam hey dear`);
+const VOCAB = new Set([...NOT, ...BEFORE, ...AFTER, ...TO, ...KEEP, ...MOVE, ...LATER, ...EARLIER, ...SHUTS, ...OPENS, ...SAME, ...CLASH, ...ALL, ...THINGS, ...ARRIVE, ...LEAVE, ...STARTS, ...ENDS, ...IT, ...FILL, ...BREAKS, 'apart', 'together', 'separate', 'swap', 'longer', 'shorter', 'extend', 'finale', 'grand']);
 const LINK = set('the of and a an');
 
 const plain = (s) => String(s).toLowerCase().normalize('NFKD').replace(/\p{Mn}(?<=[\u0300-\u036f])/gu, '').replace(/[\u2018\u2019`´]/g, "'").replace(/[\u2013\u2014]/g, '-');
@@ -102,7 +102,7 @@ function names(toks, fest, ctx) {
       const who = full.get('who' + typed); if (who && typed.length > 2 && !(ws.length === 1 && common)) found.push({ ...span, kind: 'who', list: who.map((x) => x.i), full: 1, n: 0, size: typed.length });
       if (common || (/^\d{1,2}$/.test(typed))) continue;
       for (const kind of ['ev', 'pl', 'who']) {
-        const hits = []; if (kind === 'pl' && ws.length === 1 && PLACEWORD.has(ws[0]) && /^(different|another|other|any|some|which|every)$/.test(toks[i - 1]?.w || '')) continue;
+        const hits = []; if (kind === 'pl' && ws.length === 1 && PLACEWORD.has(single(ws[0])) && /^(different|separate|another|other|any|some|which|every)$/.test(toks[i - 1]?.w || '')) continue;
         if (kind === 'who' && typed.length < 3) continue;
         const pool = kind === 'who' ? byWord.get('who' + ws[0]) || [] : known.filter((x) => x.kind === kind && x.ws.length > ws.length);
         let plural = false, worst = 0;
@@ -184,6 +184,7 @@ function times(toks, fest) {
     if (t.w === 'half' && /^(an|a)$/.test(w(i + 1)) && LONG.test(w(i + 2))) { out.push({ k: 'dur', mins: 30 }); i += 2; continue; }
     if (t.w === 'half' && LONG.test(w(i + 1))) { out.push({ k: 'dur', mins: 30 }); i++; continue; }
     if (t.w === 'half' && w(i + 1) === 'past' && num(i + 2)) { const ap = /^[ap]m$/.test(w(i + 3)) ? w(i + 3) : ''; out.push({ k: 't', t: real(num(i + 2), 30, ap) }); i += ap ? 3 : 2; continue; }
+    if (t.w === 'quarter' && /^(past|to)$/.test(w(i + 1)) && num(i + 2)) { const ap = /^[ap]m$/.test(w(i + 3)) ? w(i + 3) : '', h = real(num(i + 2), 0, ap); if (h !== null) { out.push({ k: 't', t: h + (w(i + 1) === 'to' ? -15 : 15) }); i += ap ? 3 : 2; continue; } }
     if (/^(an|a)$/.test(t.w) && LONG.test(w(i + 1))) { let m = 60, j = i + 1; if (w(j + 1) === 'and' && w(j + 2) === 'a' && w(j + 3) === 'half') { m = 90; j += 3; } out.push({ k: 'dur', mins: m }); i = j; continue; }
     if (/^(noon|midday)$/.test(t.w)) { out.push({ k: 't', t: 720 }); continue; }
     if (t.w === 'midnight') { out.push({ k: 't', t: 1440 }); continue; }
@@ -213,23 +214,30 @@ function times(toks, fest) {
 
 /* ---------- from tokens to wishes ---------- */
 // The words after "because" explain, they don't ask for anything.
-function reasons(toks) { const out = []; let skip = false; for (const [i, t] of toks.entries()) { if (t.w === 'so' && toks[i + 1]?.w === 'that') skip = true; if (t.k === 'p' && t.w === ';') skip = false; if (t.k === 'w' && /^(because|cause|cuz|coz|bcoz|bcz)$/.test(t.w)) skip = true; if (!skip) out.push(t); } return out; }
+function reasons(toks) { const out = []; let skip = false; for (const [i, t] of toks.entries()) { if (t.w === 'so' && toks[i + 1]?.w === 'that') skip = true; if (t.k === 'p' && t.w === ';') skip = false; if (t.k === 'w' && (/^(because|cause|cuz|coz|bcoz|bcz)$/.test(t.w) || (t.w === 'instead' && toks[i + 1]?.w === 'of'))) skip = true; if (!skip) out.push(t); } return out; }
 
 const HARD = set('but also then plus');
 const SOFT = set('and while whereas');
+// "Mime at 11 on Friday, not on the main stage": the "not" is only about what follows it.
+const late = (c, i) => /^(not|except|never)$/.test(c[i].w || '') && !/^(can|could|do|does|is|are|should|must|will|would|may|has|have|was|need|please|but|anytime|anywhere)$/.test(c[i - 1]?.w || '') && c.slice(0, i).some((t) => t.k === 'ev') && c.slice(0, i).some((t) => /^(day|pl|t|part)$/.test(t.k)) && c.slice(i).some((t) => /^(day|pl|t|part)$/.test(t.k));
 function parts(toks, fest, plan, ctx) {
   const chunks = [[]];
+  // "Debate, then Mock Parliament, then Extempore"
+  const run = toks.filter((t) => t.k === 'ev'); if (run.length > 1 && run.length === new Set(run.flatMap((t) => t.list)).size && toks.some((t) => t.w === 'then') && toks.every((t) => t.k === 'ev' || t.k === 'p' || /^(and|then|first|after|that)$/.test(t.w || '')))
+    return [{ ok: true, wishes: run.slice(1).map((t, i) => ({ kind: 'pair', how: 'order', a: run[i].list, b: t.list })), asks: [], unused: [], subject: null }];
   toks.forEach((t, i) => {
     if (t.k === 'p' && (/[;!?]/.test(t.w) || (t.w === '.' && !(toks[i + 1]?.glued)))) return chunks.push([]);
-    if (t.k === 'w' && HARD.has(t.w)) return chunks.push([]);
+    if (t.k === 'w' && HARD.has(t.w) && !(t.w === 'also' && (!toks[i + 1] || toks[i + 1].k === 'p'))) return chunks.push([]);
     if (t.w === 'so' && i) { const c = []; c.so = true; return chunks.push(c); }
     chunks[chunks.length - 1].push(t);
   });
   const out = []; let last = null, mark = 0, before = null;
   for (const chunk of chunks) {
     if (!chunk.length || chunk.every((t) => t.k === 'p')) continue;
+    // "The sound crew comes at 12, so nothing before that": the time they just said
+    chunk.forEach((t, i) => { if (i && /^(that|then)$/.test(t.w || '') && (BEFORE.has(chunk[i - 1].w) || AFTER.has(chunk[i - 1].w))) { const t0 = [...(before || []), ...chunk.slice(0, i)].reverse().find((x) => x.k === 't'); if (t0) chunk[i] = t0; } });
     // Cut at "and" and at commas wherever every piece can stand on its own, into as many pieces as that allows.
-    const cuts = [0]; chunk.forEach((t, i) => { const pair = t.w === 'and' && chunk[i - 1]?.k === 't' && chunk[i + 1]?.k === 't' && chunk.slice(0, i).some((x) => x.w === 'between'); if (i && !pair && ((t.k === 'w' && SOFT.has(t.w)) || (t.k === 'p' && t.w === ','))) cuts.push(i); });
+    const cuts = [0]; chunk.forEach((t, i) => { const pair = t.w === 'and' && chunk[i - 1]?.k === 't' && chunk[i + 1]?.k === 't' && chunk.slice(0, i).some((x) => x.w === 'between'); if (i && !pair && ((t.k === 'w' && SOFT.has(t.w)) || (t.k === 'p' && t.w === ',') || late(chunk, i))) cuts.push(i); });
     const ends = cuts.slice(-14).concat(chunk.length), memo = new Map(); ends[0] = 0;
     const go = (from, before) => {
       const key = from + ':' + (before ? before.e.join() : ''); if (memo.has(key)) return memo.get(key);
@@ -238,7 +246,7 @@ function parts(toks, fest, plan, ctx) {
       for (let to = from + 1; to < ends.length; to++) {
         const piece = chunk.slice(ends[from], ends[to]); while (piece.length && ((piece[0].k === 'w' && SOFT.has(piece[0].w)) || (piece[0].k === 'p' && piece[0].w === ','))) piece.shift();
         const r = piece.length ? read(piece, fest, plan, ctx, before) : { ok: true, wishes: [], cost: 0, empty: true };
-        const rest = go(to, r.subject || before), list = r.bare && to < ends.length - 1 && chunk.slice(ends[to]).find((x) => !(x.k === 'p' || SOFT.has(x.w)))?.k === 'ev', bad = (list ? 0.02 : 0) + rest.bad + (r.ok ? (r.unused?.length ? 0.3 * r.unused.length : 0) : 1 + piece.length * 0.01) + (r.empty ? 0.01 : 0);
+        const rest = go(to, r.subject || before), list = r.bare && to < ends.length - 1 && chunk.slice(ends[to]).find((x) => !(x.k === 'p' || SOFT.has(x.w)))?.k === 'ev', bad = (list ? 0.02 : 0) + rest.bad + (r.ok ? (r.unused?.length ? 0.3 * r.unused.length : 0) : (r.firm ? 0.5 : 1) + piece.length * 0.01) + (r.empty ? 0.01 : 0);
         const x = { bad, list: r.empty ? rest.list : [r, ...rest.list], last: rest.last };
         if (!best || x.bad < best.bad - 1e-9 || (Math.abs(x.bad - best.bad) < 1e-9 && x.list.length > best.list.length)) best = x;
       }
@@ -246,7 +254,9 @@ function parts(toks, fest, plan, ctx) {
     };
     const r = go(0, last);
     // "The drummer comes at 4, so Battle of Bands after 4": the first half explains, the second half asks. Or the other way round.
+    const prior = before;
     if (chunk.so && out.length) { if (!r.list.length || r.list.some((x) => !x.ok)) continue; out.splice(mark); const on = before?.find((t) => t.k === 'day' && !t.bad); if (on) r.list.forEach((x) => x.wishes.forEach((w) => { if (!w.days && !w.not && (w.kind === 'shut' || w.kind === 'event')) w.days = on.list; })); }
+    if (chunk.so && chunk.some((t) => t.w === 'there')) { const spot = prior?.find((t) => t.k === 'pl'); if (spot) r.list.forEach((x) => x.wishes.forEach((w) => { if (!w.places && w.kind === 'shut') w.places = spot.list; })); }
     before = chunk; mark = out.length; last = r.last || last; out.push(...r.list);
   }
   return out;
@@ -256,7 +266,7 @@ function parts(toks, fest, plan, ctx) {
 function read(toks, fest, plan, ctx, before) {
   const has = new Set(), subj = [], obj = [], unused = [], asks = [], box = {}, src = {};
   const lunch = (fest.wishes || []).find((w) => w.kind === 'shut' && w.name === 'lunch') || { from: 780, until: 840 };
-  let rel = '', neg = false, dur = null, who = null, all = false, objRel = '', partName = '', timesSeen = 0, into = false, both = false, bad = '';
+  let rel = '', relWord = '', neg = false, dur = null, who = null, all = false, objRel = '', partName = '', timesSeen = 0, into = false, both = false, bad = '';
   const start = {}, W = (i) => (toks[i]?.k === 'w' ? toks[i].w : ''), step = stepOf(fest);
   const put = (key, v) => { box[key] = v; };
   for (let i = 0; i < toks.length; i++) {
@@ -264,6 +274,7 @@ function read(toks, fest, plan, ctx, before) {
     if (t.k === 'p') { if (!/[,&/+.:-]/.test(t.w)) unused.push(t.w); continue; }
     if (t.k === 'ev') {
       // "treasure hunt" in a fest that only has a Bug Hunt: a word nobody knows right before a shortened name, so ask
+      if (t.part && !t.group && toks[i - 1]?.k === 'ev' && !toks[i - 1].part) continue; // "debate finals" is the debate, not the Quiz Finals
       const odd = t.part && !t.group && unused.length && W(i - 1) === unused[unused.length - 1] && unused[unused.length - 1].length > 2 ? unused.pop() + ' ' : '';
       if (t.ask || odd) asks.push({ key: 'ev:' + t.text, text: odd + t.text, kind: 'ev', list: t.list });
       if ((rel === 'before' || rel === 'after') && (subj.length || before)) { obj.push(...t.list); objRel = rel; } else subj.push(...t.list);
@@ -273,6 +284,7 @@ function read(toks, fest, plan, ctx, before) {
     if (t.k === 'day') {
       if (t.bad) { bad = `This fest has no ${t.bad}.`; continue; }
       let list = t.list; if (rel === 'before') list = fest.days.map((_, d) => d).filter((d) => d < Math.min(...t.list)); if (rel === 'after') list = fest.days.map((_, d) => d).filter((d) => d > Math.max(...t.list));
+      if (!list.length) { bad = `There is no day ${rel} ${fest.days[t.list[0]].name}.`; continue; }
       if (into && box.days && !src.days && toks.slice(0, i).some((x) => x.k === 'ev' || x.w === 'move')) {
         src.days = box.days; box.days = undefined;
         // "move everything in Seminar Hall on Friday afternoon to Saturday": all of that says what moves, not where to
@@ -289,17 +301,22 @@ function read(toks, fest, plan, ctx, before) {
     if (t.k === 'part') {
       timesSeen++; partName = t.name;
       const P = { morning: [null, 720], afternoon: [720, 1020], evening: [1020, null], night: [1080, null], lunch: [lunch.from, lunch.until] }[t.name];
-      if (rel === 'before') put('until', P[0] ?? P[1]); else if (rel === 'after') put('from', P[1] ?? P[0]); else if (t.name === 'lunch') { has.add('break'); } else { start.word = P; }
+      if (rel === 'before') put('until', P[0] ?? P[1]); else if (rel === 'after') put('from', P[1] ?? P[0]); else if (t.name === 'lunch') { if (subj.length && neg) { put('from', P[0]); put('until', P[1]); } else has.add('break'); } else { start.word = P; }
       rel = ''; continue;
     }
     if (t.k === 't') {
       timesSeen++;
+      // "over by 9" in a fest that opens at 9 means the evening
+      if (rel === 'before' && t.loose && t.t < 720 && t.t <= Math.min(...fest.days.map((d) => d.start))) t.t += 720;
       let j = i + 1; const mid = toks[j]?.k === 'p' && toks[j].w === '-' ? '-' : W(j);
       if (/^(to|till|until|-|and)$/.test(mid) && toks[j + 1]?.k === 't' && (mid !== 'and' || rel === 'between')) {
         let a = t.t, b = toks[j + 1].t; if (a >= b && t.loose && a >= 720) a -= 720; if (a >= b && toks[j + 1].loose) b += 720;
         put('from', a); put('until', b); i = j + 1; rel = ''; continue;
       }
-      if (rel === 'before') { if (has.has('start') && !has.has('end')) put('by', t.t); else put('until', t.t); }
+      if (rel === 'before' && !subj.length && !neg && toks.some((x) => x.w === 'free')) { has.add('shuts'); put('from', t.t); } // "free by 6"
+      else if (rel === 'before' && has.has('opens') && !subj.length) put(neg ? 'until' : 'by', t.t);
+      else if (rel === 'before' && has.has('later') && /^(till|til|until)$/.test(relWord)) put('from', t.t); // "delay it till 6"
+      else if (rel === 'before') { if (has.has('start') && !has.has('end')) put('by', t.t); else put('until', t.t); }
       else if (rel === 'after' || rel === 'from' || /^(onwards?|onward)$/.test(W(i + 1))) put('from', t.t);
       else if (rel === 'around') { put('from', Math.max(0, t.t - 30)); put('by', t.t + 30); }
       else put('at', t.t);
@@ -316,14 +333,18 @@ function read(toks, fest, plan, ctx, before) {
     if (w === 'between') { rel = 'between'; if (toks[i + 1]?.k === 'ev') has.add('gap'); continue; }
     if (/^(around|about|near)$/.test(w)) { rel = 'around'; continue; }
     if (/^(right|straight|immediately|directly|just)$/.test(w) && (AFTER.has(W(i + 1)) || W(i + 1) === 'before')) { has.add('next'); continue; }
-    if (BEFORE.has(w)) { rel = 'before'; continue; }
+    if (BEFORE.has(w)) { rel = 'before'; relWord = w; continue; }
     if (AFTER.has(w)) { rel = 'after'; continue; }
     if (w === 'prior') { rel = 'before'; if (W(i + 1) === 'to') i++; continue; }
+    if (/^follows?$/.test(w)) { rel = 'after'; continue; }
     if (w === 'followed') { rel = 'before'; if (W(i + 1) === 'by') i++; continue; }
     if (/^(onwards?|onward)$/.test(w)) continue;
     if (w === 'back' && W(i + 1) === 'to' && W(i + 2) === 'back') { has.add('row'); i += 2; continue; }
     if (w === 'one' && W(i + 1) === 'after' && /^(another|other|the)$/.test(W(i + 2))) { has.add('row'); i += W(i + 2) === 'the' ? 3 : 2; continue; }
-    if (/^(different|separate|another|other|else|elsewhere)$/.test(w)) { const n = W(i + 1); has.add(/^days?$/.test(n) ? 'otherday' : w === 'separate' && !PLACEWORD.has(n) ? 'apart' : PLACEWORD.has(single(n)) || w === 'elsewhere' ? 'otherplace' : /^(times?|slots?|hours?)$/.test(n) ? 'othertime' : w === 'else' ? 'else' : 'other'); if (/^(days?|times?|slots?|hours?)$/.test(n) || PLACEWORD.has(single(n))) i++; continue; }
+    if (/^(different|separate|another|other|else|elsewhere)$/.test(w)) { const n = W(i + 1); has.add(/^days?$/.test(n) ? 'otherday' : w === 'separate' && !PLACEWORD.has(n) ? 'apart' : PLACEWORD.has(single(n)) || w === 'elsewhere' || (w === 'else' && W(i - 1) === 'somewhere') ? 'otherplace' : /^(times?|slots?|hours?)$/.test(n) ? 'othertime' : w === 'else' ? 'else' : 'other'); if (/^(days?|times?|slots?|hours?)$/.test(n) || PLACEWORD.has(single(n))) i++; continue; }
+    if (/^(earlier|later)$/.test(w) && W(i + 1) === 'than') { rel = w === 'later' ? 'after' : 'before'; i++; continue; }
+    if (w === 'same' && toks[i + 1]?.k === 'part') { has.add('sameday'); continue; }
+    if (w === 'same' && /^(teams?|judges?|people|students|crew|participants|players|crowd|audience|girls|boys)$/.test(W(i + 1))) { has.add('apart'); i++; continue; }
     if (w === 'same') { const n = W(i + 1); has.add(/^days?$/.test(n) ? 'sameday' : PLACEWORD.has(single(n)) ? 'sameplace' : 'same'); if (/^(days?|times?|slots?|hours?)$/.test(n) || PLACEWORD.has(single(n))) i++; continue; }
     if (CLASH.has(w) || w === 'miss' || w === 'misses' || w === 'missing') { has.add('apart'); continue; } // nobody asks for a clash
     if (SAME.has(w)) { has.add('same'); continue; }
@@ -331,6 +352,7 @@ function read(toks, fest, plan, ctx, before) {
     if (W(i + 1) === 'with' && toks[i + 2] && (STARTS.has(w) || w === 'open' || w === 'opens')) { has.add('first'); i++; continue; }
     if (W(i + 1) === 'with' && toks[i + 2] && ENDS.has(w)) { has.add('last'); i++; continue; }
     if (subj.length && /^(close|closes|open|opens)$/.test(w)) { has.add(w[0] === 'c' ? 'last' : 'first'); continue; }
+    if (w === 'on') { rel = ''; continue; }
     if (w === 'to') { into = true; continue; }
     if (w === 'both') both = true;
     if (w === 'only' && W(i + 1) === 'for') { has.add('onlyfor'); i++; continue; }
@@ -353,6 +375,10 @@ function read(toks, fest, plan, ctx, before) {
     if (KEEP.has(w)) has.add('keep'); if (MOVE.has(w)) has.add('move');
     if (w === 'only') has.add('only');
     if (ALL.has(w) || THINGS.has(w)) { if (!/^(any|event|item)$/.test(w)) all = true; else if (neg) all = true; }
+    if (w === 'each' && W(i + 1) === 'other' && rel) { has.add('row'); rel = ''; i++; continue; }
+    if (w === 'next' && W(i + 1) === 'to') { has.add('row'); i++; continue; }
+    if (w === 'out' && W(i + 1) === 'of' && W(i + 3) === 'way') { i += 3; continue; }
+    if (w === 'out' && W(i + 1) === 'of') { neg = true; i++; continue; }
     if (IT.has(w) && (rel === 'before' || rel === 'after') && subj.length && before?.e.length) { obj.push(...before.e); objRel = rel; rel = ''; continue; }
     if (IT.has(w)) has.add('it');
     // "for the rest of the day", "from now on"
@@ -404,13 +430,14 @@ function read(toks, fest, plan, ctx, before) {
     return good([0, 1].map((k) => { const p = plan[e[1 - k]]; return { kind: 'event', e: [e[k]], days: [p.d], start: p.t, places: [p.v] }; }), e);
   }
   if (W(0) === 'only' && toks[1]?.k === 'ev' && box.places && !box.days && !timesSeen) has.add('onlyfor');
-  if (has.has('onlyfor') && box.places && e.length) return good([{ kind: 'event', e: fest.events.map((_, k) => k).filter((k) => !e.includes(k)), not: { places: box.places }, only: e }], []);
+  if (has.has('onlyfor') && box.places && e.length) return good([{ kind: 'event', e: fest.events.map((_, k) => k).filter((k) => !e.includes(k)), not: tidy({ days: box.days, places: box.places }), only: e }], [], { bare: true });
   // Two or more events and how they stand to each other
   if (obj.length && e.length) {
     const o = [...new Set(obj)].filter((x) => !e.includes(x)); if (!o.length) return fail('An event can only come before or after another one.');
     const first = objRel === 'before' !== neg ? e : o, then = first === e ? o : e, extra = box.days || box.places || timed ? [{ kind: 'event', e, ...place() }] : [];
     return good([{ kind: 'pair', how: has.has('next') && !neg ? 'next' : 'order', a: first, b: then, ...(dur ? { wait: dur } : {}) }, ...(has.has('sameday') ? [{ kind: 'pair', how: 'sameday', a: [...e, ...o], b: [...e, ...o] }] : []), ...extra], e);
   }
+  if (e.length > 1 && has.has('otherplace') && !has.has('move')) return fail('Say which place each of them should get.', { firm: true });
   if (e.length > 1) {
     const how = has.has('row') ? 'next' : has.has('apart') || (dur && has.has('gap')) || (has.has('same') && neg) || (both && !box.days && !box.places && !timed && !has.has('same') && !has.has('sameday')) || (has.has('othertime') && !timed) ? 'apart' : has.has('otherday') || (has.has('sameday') && neg) ? 'otherday' : has.has('sameday') ? 'sameday' : has.has('same') ? 'together' : '';
     if (how === 'next') return good(e.slice(1).map((b, i) => ({ kind: 'pair', how: 'next', a: [e[i]], b: [b] })), e);
@@ -422,6 +449,7 @@ function read(toks, fest, plan, ctx, before) {
   }
   if (has.has('rain') && !box.places && !e.length) return fail('Which place can’t be used?', { needPlace: true, asks: [{ key: 'pl:rain', text: 'the place', kind: 'pl', list: fest.venues.map((_, i) => i) }] });
 
+  if (e.length === 1 && has.has('apart') && (all || has.has('else'))) { const rest = fest.events.map((_, k) => k).filter((k) => k !== e[0]); return good([{ kind: 'pair', how: 'apart', a: e, b: rest }], e); }
   if (e.length) {
     const here = e.filter((x) => plan[x]);
     // Length
@@ -447,6 +475,8 @@ function read(toks, fest, plan, ctx, before) {
       return fail(e.length === 1 ? `Where should ${fest.events[e[0]].name} go?` : 'What should change about these events?', { needSpot: e.length === 1 && !asks.length ? e[0] : undefined, subject: { e } });
     }
     const cond = place();
+    // "can be in the seminar hall also" opens one more place for it
+    if (cond.places && e.length === 1 && !neg && toks.some((t) => /^(also|too|even)$/.test(t.w || '')) && toks.some((t) => /^(can|could|may)$/.test(t.w || ''))) { const own = fest.events[e[0]].where || []; if (!own.length) return fail(`${fest.events[e[0]].name} can already go to any place.`); cond.places = [...new Set([...own, ...cond.places])].sort((a, b) => a - b); }
     if (neg) { if (has.has('last') || has.has('first')) return fail('I can put an event first or last, not keep it from being first or last.'); return good([simple({ kind: 'event', e, not: cond })], e); }
     return good([simple({ kind: 'event', e, ...cond })], e);
   }
@@ -455,11 +485,18 @@ function read(toks, fest, plan, ctx, before) {
   if (!box.places && before?.pl && has.has('it')) box.places = before.pl;
   if (start.word) { [box.from, box.until] = [start.word[0] ?? undefined, start.word[1] ?? undefined]; }
   const nowhere = neg || has.has('shuts') || (has.has('keep') && has.has('opens')) || (toks.some((t) => t.w === 'free') && toks.some((t) => /^(everyone|everybody|people|students|participants|players)$/.test(t.w || '')));
+  if (has.has('keep') && (box.days || box.places || timed) && toks.some((t, i) => (t.w === 'as' || t.w === 'where') && IT.has(W(i + 1)))) {
+    const [a, b] = start.word || [box.from ?? null, box.until ?? null], list = plan.map((p, k) => (p && (!box.days || box.days.includes(p.d)) && (!box.places || box.places.includes(p.v)) && (a === null || p.t >= a) && (b === null || p.t < b) ? { e: k, ...p } : null)).filter(Boolean);
+    return list.length ? good([{ kind: 'keep', spots: list, ...(timed ? {} : tidy({ days: box.days, places: box.places })) }], []) : fail('Nothing is planned there, so there is nothing to keep.');
+  }
   if (has.has('keep') && !has.has('opens') && !has.has('shuts') && !timed || (neg && has.has('move') && !timed && !has.has('shuts') && !toks.some((t) => /^(use|to|in|at)$/.test(t.w || '')))) {
     const list = plan.map((p, k) => (p && (!box.days || box.days.includes(p.d)) && (!box.places || box.places.includes(p.v)) ? { e: k, ...p } : null)).filter(Boolean);
     if (list.length && (box.days || box.places)) return good([{ kind: 'keep', spots: list, ...tidy({ days: box.days, places: box.places }) }], []);
   }
+  if (has.has('goes') && toks.some((t) => /^(everyone|everybody|people|students)$/.test(t.w || '')) && (box.until ?? box.by ?? box.at) !== undefined) return good([{ kind: 'shut', ...tidy({ days: box.days, from: box.until ?? box.by ?? box.at }) }], []);
   if (box.at !== undefined) { if (has.has('start') || has.has('opens') || has.has('arrive')) { box.from = box.at; } else if (has.has('end') || has.has('goes') || has.has('shuts')) { box[nowhere ? 'from' : 'until'] = box.at; } else return fail(''); delete box.at; }
+  // "The stage will be ready only by 11": closed until then
+  if (box.by !== undefined && has.has('opens') && box.places && !neg) return good([{ kind: 'shut', ...tidy({ days: box.days, places: box.places, until: box.by }) }], []);
   if (box.by !== undefined) { box.until = box.by; delete box.by; }
   if (nowhere && has.has('start') && box.from !== undefined && box.until === undefined && !box.places) return good([{ kind: 'event', e: fest.events.map((_, k) => k), ...(box.days ? { not: { ...tidy({ days: box.days }), late: box.from } } : { by: box.from }), all: true }], []);
   if (nowhere && (box.places || box.days || timed)) {
@@ -480,7 +517,8 @@ function read(toks, fest, plan, ctx, before) {
     const c = tidy({ days: box.days, places: box.places, from: box.from, until: box.until, by: box.by });
     if (box.at !== undefined) { if (has.has('arrive')) c.from = box.at; else if (has.has('goes') || (has.has('end') && !has.has('start'))) c.until = box.at; else if (neg) { c.from = box.at; c.until = box.at + step; } else c.start = box.at; }
     if (start.word) { const [a, b] = start.word; if (a !== null) c.from = Math.max(a, c.from ?? 0); if (b !== null) { if (neg) c.until = b; else c.by = b - 1; } }
-    if (neg && has.has('start') && c.from !== undefined && c.until === undefined) { c.by = c.from; delete c.from; }
+    if (neg && has.has('start') && c.by !== undefined && c.from === undefined) { c.until = c.by; delete c.by; } // "should not start before 4"
+    else if (neg && has.has('start') && c.from !== undefined && c.until === undefined) { c.by = c.from; delete c.from; }
     if (has.has('arrive') && c.until !== undefined && c.from === undefined) { c.from = c.until; delete c.until; }
     if (has.has('last')) c.last = true; if (has.has('first')) c.first = true;
     return c;
@@ -521,6 +559,8 @@ export function understand(text, fest, plan, ctx = {}) {
     out.unused.push(...(r.unused || []));
     if (!r.ok && !r.why && !r.asks.length) out.lost = true;
   }
+  // "Face Painting whenever, but after 12": the second half answers the question
+  if (out.needSpot !== null && out.wishes.some((w) => w.kind === 'event' && w.e.includes(out.needSpot))) { out.trouble = out.trouble.filter((x) => !x.startsWith('Where should ')); out.needSpot = null; }
   out.wishes = join(out.wishes);
   // On the day itself "nothing from 1 to 2" is about today, and "Quiz at 5" doesn't mean tomorrow at 5.
   if (ctx.now && !/\b(every|each|all|both)\s+(the\s+)?days?\b|\bdaily\b/i.test(text)) for (const w of out.wishes) {
@@ -551,12 +591,12 @@ export function inWords(fest, w) {
   const name = w.who ? `${and(w.who.map((i) => fest.people[i].name))}: ` : '';
   const when = (c) => { const o = []; if (c.first) o.push('first thing'); if (c.last) o.push('last thing'); if (c.days) o.push(`on ${day(c.days)}`); if (c.places) o.push(`at ${pl(c.places)}`); if (c.start !== undefined) o.push(`at ${clock(c.start)}`); if (c.from !== undefined) o.push(`not before ${clock(c.from)}`); if (c.by !== undefined) o.push(`starting by ${clock(c.by + (c.by % 5 ? 1 : 0))}`); if (c.until !== undefined) o.push(`over by ${clock(c.until)}`); return o.join(', '); };
   const span = (c) => `${c.from !== undefined && c.until !== undefined ? ` from ${clock(c.from)} to ${clock(c.until)}` : c.from !== undefined ? ` from ${clock(c.from)}` : c.until !== undefined ? ` before ${clock(c.until)}` : ''}`;
-  if (w.only) return `Only ${ev(w.only)} at ${pl(w.not.places, 'and')}`;
+  if (w.only) return `Only ${ev(w.only)} at ${pl(w.not.places, 'and')}${w.not.days ? ` on ${day(w.not.days, 'and')}` : ''}`;
   if (w.all) return `Nothing starts after ${clock(w.by ?? w.not.late)}${w.not ? ` on ${day(w.not.days)}` : ''}`;
   if (w.kind === 'event') return `${name}${ev(w.e)} ${[when(w), w.not ? `not ${[w.not.days && `on ${day(w.not.days)}`, w.not.places && `at ${pl(w.not.places)}`].filter(Boolean).join(' ')}${span(w.not)}`.replace('  ', ' ') : ''].filter(Boolean).join(', ')}`;
   if (w.kind === 'shut') return `${w.name ? w.name[0].toUpperCase() + w.name.slice(1) + (w.name === 'break' ? '' : ' break') + ': nothing' : 'Nothing'}${w.places ? ` at ${pl(w.places)}` : ' anywhere'}${w.days ? ` on ${day(w.days, 'and')}` : ''}${span(w)}`;
   if (w.kind === 'keep') return `${w.places || w.days ? `Everything${w.places ? ` at ${pl(w.places, 'and')}` : ''}${w.days ? ` on ${day(w.days, 'and')}` : ''}` : ev(w.spots.map((s) => s.e))} ${w.spots.length > 1 || w.places || w.days ? 'stay' + (w.places || w.days ? 's' : '') : 'stays'} where ${w.spots.length > 1 && !(w.places || w.days) ? 'they are' : 'it is'}`;
   if (w.kind === 'mins') return `${ev(w.e)} takes ${length(w.mins)}`;
   const gap = w.wait ? `, at least ${length(w.wait)} later` : '';
-  return { order: () => `${ev(w.b)} after ${ev(w.a)}${gap}`, next: () => `${ev(w.b)} right after ${ev(w.a)}`, apart: () => (w.who ? `${name}none of their ${w.a.length} events clash` : w.wait ? `${ev(w.a)}: at least ${length(w.wait)} in between` : `${ev(w.a)} never at the same time`), otherday: () => `${ev(w.a)} on different days`, sameday: () => `${ev(w.a)} on the same day`, together: () => `${ev(w.a)} at the same time` }[w.how]();
+  return { order: () => `${ev(w.b)} after ${ev(w.a)}${gap}`, next: () => `${ev(w.b)} right after ${ev(w.a)}`, apart: () => (String(w.a) !== String(w.b) ? `Nothing else runs during ${ev(w.a)}` : w.who ? `${name}none of their ${w.a.length} events clash` : w.wait ? `${ev(w.a)}: at least ${length(w.wait)} in between` : `${ev(w.a)} never at the same time`), otherday: () => `${ev(w.a)} on different days`, sameday: () => `${ev(w.a)} on the same day`, together: () => `${ev(w.a)} at the same time` }[w.how]();
 }
