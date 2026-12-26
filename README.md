@@ -24,9 +24,11 @@ Each test fest is made up, with 420 people and 34 events. The app had the lowest
 
 ## Need a change? Type it.
 
-![A typed request: Street Dance Battle on Saturday evening. 2 events moved, and 35 people are now in two places at once instead of 31](docs/ask.webp)
+![The sample fest after typing: short film on Saturday evening. 2 events moved, and 37 people are now in two places at once instead of 31](docs/ask.webp)
 
-**It says what a change costs in people before anyone is told.** Works while planning and on the day itself, with no signal and no AI. One press undoes it.
+*The fest the app opens with. Press **Untangle it**, then type **short film on Saturday evening**.*
+
+**It says what a change costs in people before anyone is told: 6 more here.** Press **Move more events to cut clashes** and it finds a bigger reshuffle that keeps the request and brings the count back to about 30 (26 to 33 over 48 tries). Works while planning and on the day itself, with no signal and no AI. One press undoes it.
 
 ## The problem
 
@@ -39,7 +41,7 @@ Every college fest and school sports day has the same week. The sign-up form clo
 - **Reads your sheet as it is.** Google Form export, one row per sign-up, or a grid of ticks. It finds the columns itself. ([read.js](src/read.js))
 - **Untangles it.** It compares hundreds of thousands of timetables in your browser, and respects event lengths, rooms, walking time and anything you pin. ([plan.js](src/plan.js))
 - **Shows the tangle.** Every person is a thread, and every red arch is someone needed in two places at once. Watch the arches fall. ([view.js](src/view.js))
-- **Takes requests in plain words.** Type "street dance battle on Saturday evening" or "open air is closed for the rest of the day". It shows what it understood, asks back when it isn't sure, plans again with as few moves as it can, and says the cost in people. One press undoes it. This runs on the device, with no AI. ([ask.js](src/ask.js))
+- **Takes requests in plain words.** Type "short film on Saturday evening" or "open air is closed for the rest of the day". It shows what it understood, asks back when it isn't sure, plans again while moving little else, and says the cost in people. One press undoes it. This runs on the device, with no AI. ([ask.js](src/ask.js))
 - **Can call an AI for messy requests, if you want.** One sign-in, no key to paste, and a "Why sign in?" that says what is sent. The AI only puts your words more simply; the planner still does the planning. ([ai.js](src/ai.js))
 - **Dares you to beat it.** Press or drag any event, and each free slot shows what the total would become. ([app.js](src/app.js))
 - **Gives early and late turns.** In events where people go one by one, going first in one and last in the other saves both. ([giveTurns](src/plan.js))
@@ -58,7 +60,7 @@ Every college fest and school sports day has the same week. The sign-up form clo
 |---|---|
 | **Creativity** | A timetable you can see as cloth: the clash is a red arch, and a good plan lies flat. The live untangling uses the plans the search really passes through. [view.js](src/view.js) |
 | **Functionality** | Goes from a pasted sheet to a finished timetable, to last-minute changes typed in plain words, to running the day, on a laptop or a phone, online or off. Every feature above is in the live app. [app.js](src/app.js) |
-| **Technical implementation** | Simulated annealing over plain number arrays in a web worker, about 830,000 timetables compared in seconds. Typed requests are read by a small grammar that needs no internet. 58 tests, including one that checks the search against **every possible timetable** on small fests. [plan.js](src/plan.js), [ask.js](src/ask.js), [tests](test/plan.test.js) |
+| **Technical implementation** | Simulated annealing over plain number arrays in a web worker, about 830,000 timetables compared in seconds. Typed requests are read by a small grammar that needs no internet. 59 tests, including one that checks the search against **every possible timetable** on small fests. [plan.js](src/plan.js), [ask.js](src/ask.js), [tests](test/plan.test.js) |
 | **Impact and theme fit** | One real group, the student committee, and one job it does every term. Measured in people who no longer have to give up something they signed up for. [bench.js](bench/bench.js) |
 | **Presentation** | This page, a [demo film](docs/demo.mp4) that follows one double-booked student through a hand-drawn cartoon and then the app itself in seven steps, an [installation page](https://quick-contest-builds.github.io/two-places-at-once/), and one command that repeats every number here: `npm run check` |
 
@@ -68,7 +70,7 @@ Every college fest and school sports day has the same week. The sign-up form clo
 git clone https://github.com/quick-contest-builds/two-places-at-once
 cd two-places-at-once
 npm start        # then open http://localhost:8080/app/
-npm run check    # the 58 tests, then the table above (about two minutes)
+npm run check    # the 59 tests, then the table above (about two minutes)
 ```
 
 Nothing to install and no build step. It needs Node 20 or newer for the tests, and Python 3 for `npm start`.

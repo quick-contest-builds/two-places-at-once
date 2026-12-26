@@ -50,3 +50,11 @@ test('a saved fest keeps its wishes, and broken ones are left out', () => {
   assert.deepEqual(x.fest.wishes, JSON.parse(JSON.stringify(wishes)));
   assert.equal(checkFest({ ...fest, wishes: [{ kind: 'event', e: [99] }, { kind: 'pair', how: 'eval', a: [0], b: [1] }, null, 7, { kind: 'shut', days: ['x'] }], plan }).fest.wishes, undefined);
 });
+
+test('the example in the README gives the figures it states, on the fest the app opens with', () => {
+  const f = sampleFest(), p = P.solve(f, P.draftByEye(f)).plan, w = understand('short film on saturday evening', f, p, {}).wishes;
+  const r = P.grant(P.addWishes(f, p, w).fest, p, { gentle: 4 });
+  assert.deepEqual([P.countDoubleBooked(f, p), r.people, r.moved.length], [31, 37, 2]);
+  const more = P.solve(P.addWishes(f, p, w).fest, r.plan, { seed: 1 });
+  assert.ok(more.people <= 31 && w.every((x) => P.kept(f, more.plan, x)), String(more.people));
+});
