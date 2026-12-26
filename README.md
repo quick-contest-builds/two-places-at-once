@@ -95,7 +95,9 @@ An idea that didn't earn its place was dropped: replanning when an event runs la
 
 ## How AI was used
 
-The student directed this project and worked out the idea with Claude, an AI assistant. The box where you type a change was the student's idea, and the student asked for the simple sign-in and the installation page. Claude wrote the code and tests, and made the demo film and the first draft of this text. The planning has no AI in it: it is a search you can read in [one file](src/plan.js). The box reads requests without AI too, and can pass a messy one to an AI model through OpenRouter if the user signs in.
+I made this together with Claude, an AI assistant. We used AI for the planning, code, tests, demo film and text, with my ideas and direction.
+
+The app itself doesn't need AI. Its timetable search is ordinary code you can read in [one file](src/plan.js), and the typing box works without AI too. Connecting one, through OpenRouter, is optional and only for messy requests.
 
 ## Credits
 
